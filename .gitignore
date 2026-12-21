@@ -1,0 +1,31 @@
+# Dependencies
+node_modules/
+
+# Builds
+dist/
+.next/
+out/
+build/
+
+# Environment and secrets
+.env
+.env.*
+!.env.example
+
+# Logs
+*.log
+npm-debug.log*
+pnpm-debug.log*
+
+# Test coverage
+coverage/
+
+# Local status (kit: STATUS.md stays local)
+STATUS.md
+
+# OS / editor
+.DS_Store
+.idea/
+
+# Vendor reference clones (read-only)
+vendor/
