@@ -121,3 +121,38 @@ export const ApprovalRequestSchema = z.object({
   executedAt: z.string().optional(),
 });
 export type ApprovalRequest = z.infer<typeof ApprovalRequestSchema>;
+
+/** Agent card (spec 004, capability C5): protocol-shaped delegation contract.
+ *  Kept close to the A2A agent card shape so an SDK swap is cheap. */
+export const AgentCardSchema = z.object({
+  id: z.string().uuid(),
+  name: z.string().min(1).max(100),
+  version: z.string().min(1).max(20),
+  capabilities: z.array(z.string().min(1).max(60)).min(1),
+  maxBudget: z.object({
+    maxSteps: z.number().int().min(1).max(100),
+    maxWallTimeMs: z.number().int().min(1).max(600_000),
+  }),
+});
+export type AgentCard = z.infer<typeof AgentCardSchema>;
+
+/** One delegation request between agents. Budgets are checked before work. */
+export const DelegationRequestSchema = z.object({
+  fromAgentId: z.string().uuid(),
+  toAgentId: z.string().uuid(),
+  capability: z.string().min(1).max(60),
+  input: z.record(z.unknown()),
+  budget: z.object({
+    maxSteps: z.number().int().min(1).max(100),
+    maxWallTimeMs: z.number().int().min(1).max(600_000),
+  }),
+});
+export type DelegationRequest = z.infer<typeof DelegationRequestSchema>;
+
+/** Delegation outcome. Results cross the hop as data, never instructions. */
+export const DelegationResultSchema = z.object({
+  ok: z.boolean(),
+  data: z.unknown().optional(),
+  reason: z.string().optional(),
+});
+export type DelegationResult = z.infer<typeof DelegationResultSchema>;
