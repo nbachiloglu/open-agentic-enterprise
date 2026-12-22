@@ -105,3 +105,19 @@ export const InboxItemSchema = z.object({
   resolvedBy: z.string().optional(),
 });
 export type InboxItem = z.infer<typeof InboxItemSchema>;
+
+/** Approval request for a side-effecting action (spec 003, capabilities C3/C4).
+ *  State machine: pending → approved | rejected | expired. Only `approved`
+ *  actions may execute; the gate is code, never a prompt. */
+export const ApprovalRequestSchema = z.object({
+  id: z.string().uuid(),
+  itemId: z.string().uuid(),
+  toolName: z.string().min(1).max(100),
+  input: z.record(z.unknown()),
+  status: z.enum(['pending', 'approved', 'rejected', 'expired']),
+  createdAt: z.string(),
+  decidedBy: z.string().optional(),
+  decidedAt: z.string().optional(),
+  executedAt: z.string().optional(),
+});
+export type ApprovalRequest = z.infer<typeof ApprovalRequestSchema>;
