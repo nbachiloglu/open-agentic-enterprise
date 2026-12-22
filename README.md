@@ -67,7 +67,55 @@ flowchart TB
 - **Dev:** Docker Compose (postgres, redis, app), pnpm workspaces, Vitest, ESLint + Prettier
 - **Process:** spec-driven development — `specs/` (capability specs with acceptance criteria) + `docs/adr/` (architecture decision records)
 
-## Repository layout (planned)
+## Quickstart
+
+```bash
+# 1. Start the data layer (Postgres 16 + pgvector, Redis 7)
+docker compose up -d
+
+# 2. Install dependencies and configure the environment
+pnpm install
+cp .env.example .env   # defaults match docker-compose.yml
+
+# 3. Apply the database schema
+pnpm --filter @relay/api db:push
+
+# 4. Run the API and the dashboard
+pnpm --filter @relay/api dev      # http://localhost:3000/api/health
+pnpm --filter @relay/web dev      # http://localhost:3001
+
+# 5. Seed the demo dataset (optional)
+npx tsx apps/api/scripts/seed-demo.ts
+```
+
+## Verify it end-to-end
+
+The scripted checks live in the test suite and the seed script:
+
+```bash
+pnpm -r typecheck   # strict TypeScript across all packages
+pnpm -r test        # unit + eval tests (RAG recall, triage accuracy,
+                    # approval gate, A2A delegation, orchestrator loops)
+npx tsx apps/api/scripts/seed-demo.ts   # seeds documents + triage items
+```
+
+A manual end-to-end pass (with the stack running):
+
+```bash
+# Log in and ask a question over the seeded corpus
+TOKEN=$(curl -s -X POST localhost:3000/api/auth/login \
+  -H 'content-type: application/json' \
+  -d '{"email":"admin@relay.dev","password":"demo"}' | sed -n 's/.*"token":"\([^"]*\)".*/\1/p')
+curl -s -X POST localhost:3000/api/ask -H "authorization: Bearer $TOKEN" \
+  -H 'content-type: application/json' -d '{"question":"what is the refund policy"}'
+
+# Delegate work between agents (A2A)
+curl -s -X POST localhost:3000/api/delegations -H "authorization: Bearer $TOKEN" \
+  -H 'content-type: application/json' \
+  -d '{"fromAgentId":"22222222-2222-4222-8222-222222222222","toAgentId":"33333333-3333-4333-8333-333333333333","capability":"classify","input":{"text":"expense refund"},"budget":{"maxSteps":2,"maxWallTimeMs":1000}}'
+```
+
+## Repository layout
 
 ```
 apps/
@@ -86,8 +134,12 @@ docs/
 
 ## Status
 
-Planning phase. See [PLAN.md](PLAN.md) for the phased roadmap and
-[DECISIONS.md](DECISIONS.md) for the decision log. Work happens on the `develop` branch.
+Phases 0–6 implemented on `develop`: RAG pipeline with citations and abstention,
+orchestrator with loop engineering (retries, checkpoints, budgets, dead-letter queue),
+triage agent with a human inbox, approval-gated actions with before/after audit, and
+A2A delegation with capability and budget checks. See [PLAN.md](PLAN.md) for the phased
+roadmap, [DECISIONS.md](DECISIONS.md) for the decision log and `specs/` for the
+acceptance criteria behind each capability.
 
 ## License
 
