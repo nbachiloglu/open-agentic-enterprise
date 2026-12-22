@@ -1,4 +1,5 @@
 import {
+  doublePrecision,
   integer,
   jsonb,
   pgTable,
@@ -72,4 +73,17 @@ export const deadLetters = pgTable('dead_letters', {
   error: text('error').notNull(),
   checkpoint: jsonb('checkpoint').notNull(),
   parkedAt: timestamp('parked_at', { withTimezone: true }).notNull().defaultNow(),
+});
+
+/** Human inbox (spec 002): agent-proposed items awaiting a human decision. */
+export const inbox = pgTable('inbox', {
+  id: uuid('id').primaryKey(),
+  itemId: uuid('item_id').notNull(),
+  category: varchar('category', { length: 30 }).notNull(),
+  confidence: doublePrecision('confidence').notNull(),
+  text: text('text').notNull(),
+  status: varchar('status', { length: 20 }).notNull().default('open'),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  resolvedAt: timestamp('resolved_at', { withTimezone: true }),
+  resolvedBy: varchar('resolved_by', { length: 100 }),
 });
