@@ -2,7 +2,6 @@ import { Body, Controller, Get, Module, Post } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
 import {
-  InMemoryVectorStore,
   LocalHashEmbeddingProvider,
   answerWithCitations,
   chunkText,
@@ -10,12 +9,13 @@ import {
 } from '@relay/agents';
 import type { Chunk, CitedAnswer } from '@relay/shared';
 import { RolesGuard, RequireRoles } from '../auth/auth.module.js';
+import { PgVectorStore } from '../db/vector-store.js';
 
 /**
  * Documents module: the RAG vertical slice behind HTTP (spec 000).
  * Upload -> chunk -> embed -> store; Ask -> retrieve -> cited answer or abstain.
- * Storage is in-memory in Phase 1; the VectorStore interface swaps to
- * Postgres+pgvector (ADR 0002) without changing the contract.
+ * Storage is Postgres+pgvector (ADR 0002, spec 001 AC 5): data survives
+ * restarts; the VectorStore contract is unchanged from the in-memory store.
  */
 
 const AskSchema = z.object({
@@ -25,7 +25,7 @@ const AskSchema = z.object({
 
 @Controller()
 export class DocumentsController {
-  private readonly store: VectorStore = new InMemoryVectorStore();
+  private readonly store: VectorStore = new PgVectorStore();
   private readonly embedder = new LocalHashEmbeddingProvider();
 
   @Post('documents')
