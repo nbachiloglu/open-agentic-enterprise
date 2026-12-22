@@ -1,5 +1,6 @@
 import type { Chunk, CitedAnswer } from '@relay/shared';
 import { cosineSimilarity, type EmbeddingProvider } from './embeddings.js';
+import type { AnswerComposer, UsageInfo } from './llm.js';
 
 /**
  * RAG pipeline (Phase 1, offline-testable):
@@ -93,6 +94,67 @@ export async function answerWithCitations(
 
 const ABSTENTION =
   'I could not find anything in the indexed documents that answers this. I will not guess.';
+
+// ---------------------------------------------------------------------------
+// Model-backed composition (roadmap Step 4). The deterministic default above
+// is untouched; this path runs only when a composer is supplied (env opt-in).
+// ---------------------------------------------------------------------------
+
+export interface ModelRagAnswerInput extends RagAnswerInput {
+  /**
+   * Usage sink for observability (PROJECT.md rank 5). The caller records
+   * model + tokens/cost into the audit metadata; when the server reports no
+   * usage, tokens/cost stay zero and the caller notes that.
+   */
+  onUsage?: (usage: UsageInfo | undefined, modelBacked: true) => void;
+}
+
+/**
+ * Retrieve and compose with a model-backed composer. The citation boundary
+ * is enforced HERE, in code, not in the prompt:
+ *   - retrieval is unchanged: same embedder, same minScore filter;
+ *   - nothing clears minScore -> abstain, the model is never called;
+ *   - the model only ever sees the retrieved evidence;
+ *   - citations are built from the retrieved chunks, never from model text;
+ *   - the model's answer is used verbatim; it cannot add citations.
+ */
+export async function answerWithModel(
+  input: ModelRagAnswerInput,
+  store: VectorStore,
+  embedder: EmbeddingProvider,
+  composer: AnswerComposer,
+): Promise<CitedAnswer> {
+  const topK = input.topK ?? 5;
+  const minScore = input.minScore ?? 0.05;
+  const [queryEmbedding] = await embedder.embed([input.question]);
+  if (!queryEmbedding) {
+    input.onUsage?.(undefined, true);
+    return { answer: ABSTENTION, citations: [] };
+  }
+  const hits = (await store.search(queryEmbedding, topK)).filter((h) => h.score >= minScore);
+  if (hits.length === 0) {
+    // Abstain before any model call: no evidence, no answer (never fabricate).
+    input.onUsage?.(undefined, true);
+    return { answer: ABSTENTION, citations: [] };
+  }
+  const composed = await composer.compose({
+    question: input.question,
+    evidence: hits.map((h) => ({
+      chunkId: h.chunk.id,
+      documentTitle: h.chunk.documentTitle,
+      text: h.chunk.text,
+    })),
+  });
+  input.onUsage?.(composed.usage, true);
+  // Citations come from the retrieved chunks only — the model never cites.
+  const citations = hits.map((h) => ({
+    chunkId: h.chunk.id,
+    documentTitle: h.chunk.documentTitle,
+    excerpt: excerptOf(h.chunk.text, input.question),
+  }));
+  const answer = composed.answer.trim().length > 0 ? composed.answer : ABSTENTION;
+  return { answer, citations };
+}
 
 function excerptOf(text: string, question: string, radius = 120): string {
   const words = question.toLowerCase().split(/\s+/).filter((w) => w.length > 3);

@@ -10,7 +10,7 @@ import {
 } from '@nestjs/common';
 import { Queue, Worker, type Job } from 'bullmq';
 import { z } from 'zod';
-import { Orchestrator, makePlan } from '@relay/agents';
+import { Orchestrator, makePlan, selectProviders } from '@relay/agents';
 import type { RunPlan } from '@relay/shared';
 import { ToolRegistry } from '@relay/tools';
 import { RolesGuard, RequireRoles } from '../auth/auth.module.js';
@@ -58,11 +58,24 @@ export interface RunStatusView {
 /** Shared orchestrator wiring: one registry, one engine, Postgres ports. */
 export function buildOrchestrator(): { orchestrator: Orchestrator; tools: ToolRegistry } {
   const tools = new ToolRegistry();
+  // Provider seam (roadmap Step 4): observability metadata records the
+  // selected model. Default env keeps 'local-hash-v1' with zero tokens/cost
+  // (the Orchestrator default); LLM_PROVIDER=openai records the model name.
+  // Tokens/cost stay 0 here: the orchestrator makes no model calls itself;
+  // model-backed RAG usage is recorded by the documents module.
+  const providers = selectProviders();
   const orchestrator = new Orchestrator({
     tools,
     checkpoints: new PgCheckpointStore(),
     audit: new PgAuditLog(),
     dlq: new PgDeadLetterQueue(),
+    observability: {
+      promptVersion: '1.0.0',
+      model: providers.modelName,
+      tokens: 0,
+      cost: 0,
+      toolCalls: [],
+    },
   });
   return { orchestrator, tools };
 }
