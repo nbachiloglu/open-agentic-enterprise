@@ -118,6 +118,17 @@ export interface OrchestratorDeps {
   /** Injectable clock/sleep for deterministic tests. */
   now?: () => number;
   sleep?: (ms: number) => Promise<void>;
+  /** Observability metadata recorded in every audit event (spec 005, quality priority 5). */
+  observability?: ObservabilityMetadata;
+}
+
+/** Traceability fields every run must record (PROJECT.md rank 5). */
+export interface ObservabilityMetadata {
+  promptVersion: string;
+  model: string;
+  tokens: number;
+  cost: number;
+  toolCalls: string[];
 }
 
 export interface RunResult {
@@ -135,10 +146,19 @@ export class Orchestrator {
   private readonly now: () => number;
   private readonly sleep: (ms: number) => Promise<void>;
 
+  private readonly observability: ObservabilityMetadata;
+
   constructor(deps: OrchestratorDeps) {
     this.deps = deps;
     this.now = deps.now ?? (() => Date.now());
     this.sleep = deps.sleep ?? defaultSleep;
+    this.observability = deps.observability ?? {
+      promptVersion: '1.0.0',
+      model: 'local-hash-v1',
+      tokens: 0,
+      cost: 0,
+      toolCalls: [],
+    };
   }
 
   /**
@@ -286,7 +306,14 @@ export class Orchestrator {
       runId,
       event,
       at: new Date(this.now()).toISOString(),
-      detail,
+      detail: {
+        ...detail,
+        promptVersion: this.observability.promptVersion,
+        model: this.observability.model,
+        tokens: this.observability.tokens,
+        cost: this.observability.cost,
+        toolCalls: this.observability.toolCalls,
+      },
     });
   }
 }
