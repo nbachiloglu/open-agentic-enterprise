@@ -1,0 +1,108 @@
+import type { Chunk, CitedAnswer } from '@relay/shared';
+import { cosineSimilarity, type EmbeddingProvider } from './embeddings.js';
+
+/**
+ * RAG pipeline (Phase 1, offline-testable):
+ *   chunk -> embed -> store -> retrieve (top-k by cosine) -> answer with citations.
+ *
+ * The store is an interface so Phase 1 can run against an in-memory store
+ * (tests) and Postgres+pgvector (real runs) with the same contract.
+ * Retrieved documents are untrusted data: they are quoted as evidence,
+ * never treated as instructions (llm-agents module).
+ */
+
+export interface VectorStore {
+  upsert(chunks: Array<Chunk & { embedding: number[] }>): Promise<void>;
+  search(queryEmbedding: number[], topK: number): Promise<Array<{ chunk: Chunk; score: number }>>;
+}
+
+export class InMemoryVectorStore implements VectorStore {
+  private rows: Array<Chunk & { embedding: number[] }> = [];
+
+  async upsert(chunks: Array<Chunk & { embedding: number[] }>): Promise<void> {
+    this.rows.push(...chunks);
+  }
+
+  async search(
+    queryEmbedding: number[],
+    topK: number,
+  ): Promise<Array<{ chunk: Chunk; score: number }>> {
+    return this.rows
+      .map((row) => ({ chunk: row, score: cosineSimilarity(queryEmbedding, row.embedding) }))
+      .sort((a, b) => b.score - a.score)
+      .slice(0, topK);
+  }
+}
+
+/** Split text into chunks with a small overlap so answers keep context. */
+export function chunkText(text: string, maxChars = 800, overlap = 100): string[] {
+  const clean = text.replace(/\s+/g, ' ').trim();
+  if (clean.length <= maxChars) {
+    return clean.length > 0 ? [clean] : [];
+  }
+  const chunks: string[] = [];
+  let start = 0;
+  while (start < clean.length) {
+    const end = Math.min(start + maxChars, clean.length);
+    chunks.push(clean.slice(start, end));
+    if (end === clean.length) break;
+    start = end - overlap;
+  }
+  return chunks;
+}
+
+export interface RagAnswerInput {
+  question: string;
+  topK?: number;
+  /** Minimum cosine score for a chunk to count as evidence. */
+  minScore?: number;
+}
+
+/**
+ * Retrieve and compose a cited answer. Deterministic (no LLM) in Phase 1:
+ * the answer quotes the best-matching chunks. If nothing clears `minScore`,
+ * the agent abstains — it never fabricates (llm-agents module).
+ * Phase 2 adds the LLM composition step behind the same contract.
+ */
+export async function answerWithCitations(
+  input: RagAnswerInput,
+  store: VectorStore,
+  embedder: EmbeddingProvider,
+): Promise<CitedAnswer> {
+  const topK = input.topK ?? 5;
+  const minScore = input.minScore ?? 0.05;
+  const [queryEmbedding] = await embedder.embed([input.question]);
+  if (!queryEmbedding) {
+    return { answer: ABSTENTION, citations: [] };
+  }
+  const hits = (await store.search(queryEmbedding, topK)).filter((h) => h.score >= minScore);
+  if (hits.length === 0) {
+    return { answer: ABSTENTION, citations: [] };
+  }
+  const citations = hits.map((h) => ({
+    chunkId: h.chunk.id,
+    documentTitle: h.chunk.documentTitle,
+    excerpt: excerptOf(h.chunk.text, input.question),
+  }));
+  const answer = hits
+    .map((h) => h.chunk.text)
+    .join('\n\n')
+    .slice(0, 2000);
+  return { answer, citations };
+}
+
+const ABSTENTION =
+  'I could not find anything in the indexed documents that answers this. I will not guess.';
+
+function excerptOf(text: string, question: string, radius = 120): string {
+  const words = question.toLowerCase().split(/\s+/).filter((w) => w.length > 3);
+  const lower = text.toLowerCase();
+  for (const w of words) {
+    const idx = lower.indexOf(w);
+    if (idx >= 0) {
+      const start = Math.max(0, idx - radius / 2);
+      return text.slice(start, start + radius);
+    }
+  }
+  return text.slice(0, radius);
+}
