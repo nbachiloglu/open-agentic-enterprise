@@ -24,10 +24,11 @@ async function main(): Promise<void> {
       text,
       ordinal: 0,
       embedding: emb[0] ?? [],
+      embeddingModel: embedder.name,
     },
   ]);
   const qEmb = await embedder.embed(['What is Relay?']);
-  const hits = await store.search(qEmb[0] ?? [], 3);
+  const hits = await store.search(qEmb[0] ?? [], 3, embedder.name);
   console.log(
     `smoke-pg: hits=${hits.length} topScore=${hits[0]?.score?.toFixed(3)} title=${hits[0]?.chunk?.documentTitle}`,
   );

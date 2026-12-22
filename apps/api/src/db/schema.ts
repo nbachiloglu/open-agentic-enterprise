@@ -9,6 +9,7 @@ import {
   varchar,
   customType,
 } from 'drizzle-orm/pg-core';
+import { EMBEDDING_DIMENSIONS } from '@relay/agents';
 
 /**
  * Drizzle schema (ADR 0002): PostgreSQL 16 + pgvector is the single store.
@@ -17,8 +18,11 @@ import {
  */
 
 // pgvector column type. Drizzle has no built-in vector type; we declare it
-// with a fixed dimension (256, matching LocalHashEmbeddingProvider).
-export const EMBEDDING_DIMENSIONS = 256;
+// with the shared dimension constant (EMBEDDING_DIMENSIONS = 768, ADR 0004:
+// one size for every mode — local hash, docker and cloud). No process.env
+// read here: the DB column cannot follow an env var and drizzle-kit generate
+// must be reproducible.
+export { EMBEDDING_DIMENSIONS };
 
 const vector = customType<{ data: number[]; driverData: string }>({
   dataType() {
@@ -47,6 +51,12 @@ export const chunks = pgTable('chunks', {
   text: text('text').notNull(),
   ordinal: integer('ordinal').notNull(),
   embedding: vector('embedding'),
+  /**
+   * Embedding-space guard (ADR 0004): the embedder's `name` that produced
+   * this vector (e.g. 'local-hash', 'openai:bge-base-en-v1.5'). Retrieval
+   * filters to the active embedder; same size does not mean same space.
+   */
+  embeddingModel: text('embedding_model').notNull(),
 });
 
 export const runs = pgTable('runs', {
