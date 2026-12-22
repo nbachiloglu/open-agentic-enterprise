@@ -85,14 +85,17 @@ async function buildStore(): Promise<{ store: InMemoryVectorStore; titles: Map<s
     titles.set(doc.id, doc.title);
     const pieces = chunkText(doc.text);
     const embeddings = await embedder.embed(pieces);
-    const chunks: Array<Chunk & { embedding: number[] }> = pieces.map((text, i) => ({
-      id: `${doc.id}-chunk-${i}`,
-      documentId: doc.id,
-      documentTitle: doc.title,
-      text,
-      ordinal: i,
-      embedding: embeddings[i] ?? [],
-    }));
+    const chunks: Array<Chunk & { embedding: number[]; embeddingModel: string }> = pieces.map(
+      (text, i) => ({
+        id: `${doc.id}-chunk-${i}`,
+        documentId: doc.id,
+        documentTitle: doc.title,
+        text,
+        ordinal: i,
+        embedding: embeddings[i] ?? [],
+        embeddingModel: embedder.name,
+      }),
+    );
     await store.upsert(chunks);
   }
   return { store, titles };

@@ -12,23 +12,42 @@ import type { AnswerComposer, UsageInfo } from './llm.js';
  * never treated as instructions (llm-agents module).
  */
 
+/** A stored chunk with its embedding and the embedder that produced it
+ * (embedding-space guard, ADR 0004: same size does not mean same space). */
+export interface StoredChunk extends Chunk {
+  embedding: number[];
+  /** The embedder's `name` (e.g. 'local-hash', 'openai:bge-base-en-v1.5'). */
+  embeddingModel: string;
+}
+
 export interface VectorStore {
-  upsert(chunks: Array<Chunk & { embedding: number[] }>): Promise<void>;
-  search(queryEmbedding: number[], topK: number): Promise<Array<{ chunk: Chunk; score: number }>>;
+  upsert(chunks: Array<StoredChunk>): Promise<void>;
+  /**
+   * Search restricted to chunks whose embeddingModel equals `embeddingModel`
+   * (ADR 0004 embedding-space guard): switching modes never mixes vector
+   * spaces silently.
+   */
+  search(
+    queryEmbedding: number[],
+    topK: number,
+    embeddingModel: string,
+  ): Promise<Array<{ chunk: Chunk; score: number }>>;
 }
 
 export class InMemoryVectorStore implements VectorStore {
-  private rows: Array<Chunk & { embedding: number[] }> = [];
+  private rows: StoredChunk[] = [];
 
-  async upsert(chunks: Array<Chunk & { embedding: number[] }>): Promise<void> {
+  async upsert(chunks: StoredChunk[]): Promise<void> {
     this.rows.push(...chunks);
   }
 
   async search(
     queryEmbedding: number[],
     topK: number,
+    embeddingModel: string,
   ): Promise<Array<{ chunk: Chunk; score: number }>> {
     return this.rows
+      .filter((row) => row.embeddingModel === embeddingModel)
       .map((row) => ({ chunk: row, score: cosineSimilarity(queryEmbedding, row.embedding) }))
       .sort((a, b) => b.score - a.score)
       .slice(0, topK);
@@ -76,7 +95,9 @@ export async function answerWithCitations(
   if (!queryEmbedding) {
     return { answer: ABSTENTION, citations: [] };
   }
-  const hits = (await store.search(queryEmbedding, topK)).filter((h) => h.score >= minScore);
+  const hits = (await store.search(queryEmbedding, topK, embedder.name)).filter(
+    (h) => h.score >= minScore,
+  );
   if (hits.length === 0) {
     return { answer: ABSTENTION, citations: [] };
   }
@@ -131,7 +152,9 @@ export async function answerWithModel(
     input.onUsage?.(undefined, true);
     return { answer: ABSTENTION, citations: [] };
   }
-  const hits = (await store.search(queryEmbedding, topK)).filter((h) => h.score >= minScore);
+  const hits = (await store.search(queryEmbedding, topK, embedder.name)).filter(
+    (h) => h.score >= minScore,
+  );
   if (hits.length === 0) {
     // Abstain before any model call: no evidence, no answer (never fabricate).
     input.onUsage?.(undefined, true);

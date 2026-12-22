@@ -5,6 +5,14 @@
  * interface in Phase 2+; model IDs are pinned, never "latest".
  */
 
+/**
+ * The one embedding dimension for every mode (ADR 0004): local hash, docker
+ * and cloud all use 768, so the database column is vector(768) once and
+ * switching modes needs no second migration. A code constant, not env: the
+ * DB column cannot follow an env var and migrations must be reproducible.
+ */
+export const EMBEDDING_DIMENSIONS = 768;
+
 export interface EmbeddingProvider {
   readonly name: string;
   readonly dimensions: number;
@@ -16,12 +24,13 @@ export interface EmbeddingProvider {
  * accumulates into a fixed-size vector, L2-normalizes. Not semantic — it is
  * a stand-in that makes the RAG pipeline testable end-to-end offline.
  * Replaced by a real embedding model before any production use (PLAN.md).
+ * Runs at the shared EMBEDDING_DIMENSIONS so all modes share one schema.
  */
 export class LocalHashEmbeddingProvider implements EmbeddingProvider {
   readonly name = 'local-hash';
   readonly dimensions: number;
 
-  constructor(dimensions = 256) {
+  constructor(dimensions = EMBEDDING_DIMENSIONS) {
     this.dimensions = dimensions;
   }
 
