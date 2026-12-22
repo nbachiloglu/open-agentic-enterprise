@@ -28,4 +28,4 @@ STATUS.md
 .idea/
 
 # Vendor reference clones (read-only)
-vendor/
+vendor/*.tsbuildinfo
