@@ -86,6 +86,43 @@ describe('orchestrator: happy path', () => {
   });
 });
 
+describe('orchestrator: observability traceability (spec 005, quality priority 5)', () => {
+  it('records prompt version, model, tokens, cost and tool calls in audit events', async () => {
+    const h = harness();
+    h.tools.register(makeTool('one', async () => 'first'));
+    h.tools.register(makeTool('two', async () => 'second'));
+
+    const plan = makePlan({
+      name: 'two-step',
+      steps: [
+        { id: 's1', name: 'first', tool: 'one' },
+        { id: 's2', name: 'second', tool: 'two' },
+      ],
+    });
+
+    const result = await h.orchestrator.run(plan);
+
+    expect(result.status).toBe('completed');
+
+    const events = await h.audit.list(plan.id);
+    const started = events.find((e) => e.event === 'run.started');
+    expect(started).toBeDefined();
+    expect(started!.detail['promptVersion']).toBeDefined();
+    expect(started!.detail['model']).toBeDefined();
+    expect(started!.detail['tokens']).toBeDefined();
+    expect(started!.detail['cost']).toBeDefined();
+    expect(started!.detail['toolCalls']).toBeDefined();
+
+    const completed = events.find((e) => e.event === 'run.completed');
+    expect(completed).toBeDefined();
+    expect(completed!.detail['promptVersion']).toBeDefined();
+    expect(completed!.detail['model']).toBeDefined();
+    expect(completed!.detail['tokens']).toBeDefined();
+    expect(completed!.detail['cost']).toBeDefined();
+    expect(completed!.detail['toolCalls']).toBeDefined();
+  });
+});
+
 describe('orchestrator: retries (AC 1)', () => {
   it('retries an idempotent step that fails transiently, then completes', async () => {
     const h = harness();
