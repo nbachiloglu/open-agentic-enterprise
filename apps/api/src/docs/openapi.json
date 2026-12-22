@@ -1,0 +1,538 @@
+{
+  "openapi": "3.0.3",
+  "info": {
+    "title": "Relay API",
+    "version": "0.1.0",
+    "description": "Spec-driven agentic back-office copilot. RAG answers with citations, triage, approval-gated actions, orchestrator runs and A2A delegation. Log in via POST /api/auth/login, click Authorize, paste the token, then try any endpoint."
+  },
+  "servers": [{ "url": "/", "description": "Local development" }],
+  "tags": [
+    { "name": "health", "description": "Liveness and RAG health" },
+    { "name": "auth", "description": "Session login/logout (Phase 1 dev auth)" },
+    { "name": "documents", "description": "Document upload and cited RAG answers" },
+    { "name": "triage", "description": "Triage agent and human inbox" },
+    { "name": "approvals", "description": "Approval-gated side-effecting actions" },
+    { "name": "runs", "description": "Orchestrator runs, audit trail, dead letters" },
+    { "name": "a2a", "description": "Agent registry and A2A delegation" }
+  ],
+  "components": {
+    "securitySchemes": {
+      "bearerAuth": {
+        "type": "http",
+        "scheme": "bearer",
+        "description": "Token returned by POST /api/auth/login."
+      }
+    },
+    "schemas": {
+      "LoginRequest": {
+        "type": "object",
+        "required": ["email", "password"],
+        "properties": {
+          "email": { "type": "string", "format": "email", "example": "admin@relay.dev" },
+          "password": { "type": "string", "minLength": 1, "example": "demo" }
+        }
+      },
+      "LoginResponse": {
+        "type": "object",
+        "properties": {
+          "token": { "type": "string", "format": "uuid" },
+          "role": { "type": "string", "enum": ["admin", "approver", "member"] }
+        }
+      },
+      "AskRequest": {
+        "type": "object",
+        "required": ["question"],
+        "properties": {
+          "question": { "type": "string", "minLength": 1, "example": "refund thirty days purchase" },
+          "topK": { "type": "integer", "minimum": 1, "default": 5 }
+        }
+      },
+      "CitedAnswer": {
+        "type": "object",
+        "properties": {
+          "answer": { "type": "string" },
+          "citations": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "chunkId": { "type": "string", "format": "uuid" },
+                "documentTitle": { "type": "string" },
+                "excerpt": { "type": "string" }
+              }
+            }
+          }
+        }
+      },
+      "UploadRequest": {
+        "type": "object",
+        "required": ["title", "text"],
+        "properties": {
+          "title": { "type": "string", "example": "Refund Policy" },
+          "text": { "type": "string", "example": "Customers may return a purchase within thirty days." }
+        }
+      },
+      "UploadResponse": {
+        "type": "object",
+        "properties": {
+          "documentId": { "type": "string", "format": "uuid" },
+          "chunkCount": { "type": "integer" }
+        }
+      },
+      "TriageIngestRequest": {
+        "type": "object",
+        "required": ["source", "text"],
+        "properties": {
+          "source": { "type": "string", "minLength": 1, "maxLength": 100, "example": "email" },
+          "text": { "type": "string", "minLength": 1, "maxLength": 10000, "example": "I need a refund for my purchase" }
+        }
+      },
+      "TriageResult": {
+        "type": "object",
+        "properties": {
+          "itemId": { "type": "string", "format": "uuid" },
+          "category": { "type": "string", "enum": ["expense", "access", "bug", "question", "other"] },
+          "confidence": { "type": "number", "minimum": 0, "maximum": 1 },
+          "needsHuman": { "type": "boolean" },
+          "inboxId": { "type": "string", "format": "uuid" }
+        }
+      },
+      "InboxItem": {
+        "type": "object",
+        "properties": {
+          "id": { "type": "string", "format": "uuid" },
+          "itemId": { "type": "string", "format": "uuid" },
+          "category": { "type": "string", "enum": ["expense", "access", "bug", "question", "other"] },
+          "confidence": { "type": "number" },
+          "text": { "type": "string" },
+          "status": { "type": "string", "enum": ["open", "resolved"] },
+          "createdAt": { "type": "string" },
+          "resolvedAt": { "type": "string" },
+          "resolvedBy": { "type": "string" }
+        }
+      },
+      "ApprovalProposeRequest": {
+        "type": "object",
+        "required": ["itemId", "toolName", "input"],
+        "properties": {
+          "itemId": { "type": "string", "format": "uuid" },
+          "toolName": { "type": "string", "example": "ticket.update" },
+          "input": { "type": "object", "additionalProperties": true }
+        }
+      },
+      "ApprovalRequest": {
+        "type": "object",
+        "properties": {
+          "id": { "type": "string", "format": "uuid" },
+          "itemId": { "type": "string", "format": "uuid" },
+          "toolName": { "type": "string" },
+          "input": { "type": "object", "additionalProperties": true },
+          "status": { "type": "string", "enum": ["pending", "approved", "rejected", "expired"] },
+          "createdAt": { "type": "string" },
+          "decidedBy": { "type": "string" },
+          "decidedAt": { "type": "string" },
+          "executedAt": { "type": "string" }
+        }
+      },
+      "RunPlanRequest": {
+        "type": "object",
+        "required": ["id", "name", "steps", "budgets"],
+        "properties": {
+          "id": { "type": "string", "format": "uuid" },
+          "name": { "type": "string", "example": "demo-run" },
+          "steps": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "type": "object",
+              "required": ["id", "name"],
+              "properties": {
+                "id": { "type": "string" },
+                "name": { "type": "string" },
+                "tool": { "type": "string" },
+                "idempotent": { "type": "boolean", "default": false },
+                "maxAttempts": { "type": "integer", "minimum": 1, "maximum": 10, "default": 3 }
+              }
+            }
+          },
+          "budgets": {
+            "type": "object",
+            "properties": {
+              "maxSteps": { "type": "integer", "minimum": 1, "default": 20 },
+              "maxWallTimeMs": { "type": "integer", "minimum": 1, "default": 60000 },
+              "maxTokens": { "type": "integer", "minimum": 0, "default": 0 }
+            }
+          }
+        }
+      },
+      "RunStatus": {
+        "type": "object",
+        "properties": {
+          "runId": { "type": "string" },
+          "status": { "type": "string", "enum": ["pending", "running", "completed", "failed", "parked"] },
+          "steps": { "type": "array", "items": { "type": "object", "additionalProperties": true } }
+        }
+      },
+      "DelegationRequest": {
+        "type": "object",
+        "required": ["fromAgentId", "toAgentId", "capability", "input", "budget"],
+        "properties": {
+          "fromAgentId": { "type": "string", "format": "uuid" },
+          "toAgentId": { "type": "string", "format": "uuid" },
+          "capability": { "type": "string", "example": "expense.report" },
+          "input": { "type": "object", "additionalProperties": true },
+          "budget": {
+            "type": "object",
+            "required": ["maxSteps", "maxWallTimeMs"],
+            "properties": {
+              "maxSteps": { "type": "integer", "minimum": 1, "maximum": 100 },
+              "maxWallTimeMs": { "type": "integer", "minimum": 1, "maximum": 600000 }
+            }
+          }
+        }
+      },
+      "DelegationResult": {
+        "type": "object",
+        "properties": {
+          "ok": { "type": "boolean" },
+          "data": {},
+          "reason": { "type": "string" }
+        }
+      },
+      "AgentCard": {
+        "type": "object",
+        "properties": {
+          "id": { "type": "string", "format": "uuid" },
+          "name": { "type": "string" },
+          "version": { "type": "string" },
+          "capabilities": { "type": "array", "items": { "type": "string" } },
+          "maxBudget": {
+            "type": "object",
+            "properties": {
+              "maxSteps": { "type": "integer" },
+              "maxWallTimeMs": { "type": "integer" }
+            }
+          }
+        }
+      },
+      "Error": {
+        "type": "object",
+        "properties": {
+          "statusCode": { "type": "integer" },
+          "message": { "type": "string" }
+        }
+      }
+    }
+  },
+  "security": [{ "bearerAuth": [] }],
+  "paths": {
+    "/api/health": {
+      "get": {
+        "tags": ["health"],
+        "summary": "Liveness probe",
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "Service is up",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "status": { "type": "string", "example": "ok" },
+                    "service": { "type": "string", "example": "relay-api" },
+                    "time": { "type": "string", "format": "date-time" }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/auth/login": {
+      "post": {
+        "tags": ["auth"],
+        "summary": "Log in and receive a session token (Phase 1 dev auth: admin@* emails get the admin role)",
+        "security": [],
+        "requestBody": {
+          "required": true,
+          "content": { "application/json": { "schema": { "$ref": "#/components/schemas/LoginRequest" } } }
+        },
+        "responses": {
+          "201": {
+            "description": "Session created",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/LoginResponse" } } }
+          },
+          "401": { "description": "Invalid credentials", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } } }
+        }
+      }
+    },
+    "/api/auth/logout": {
+      "post": {
+        "tags": ["auth"],
+        "summary": "Log out (acknowledged)",
+        "responses": {
+          "201": {
+            "description": "Logged out",
+            "content": { "application/json": { "schema": { "type": "object", "properties": { "ok": { "type": "boolean", "example": true } } } } }
+          }
+        }
+      }
+    },
+    "/api/documents": {
+      "post": {
+        "tags": ["documents"],
+        "summary": "Upload a document; it is chunked and embedded into the vector store",
+        "requestBody": {
+          "required": true,
+          "content": { "application/json": { "schema": { "$ref": "#/components/schemas/UploadRequest" } } }
+        },
+        "responses": {
+          "201": {
+            "description": "Document indexed",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/UploadResponse" } } }
+          },
+          "400": { "description": "Invalid body", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } } }
+        }
+      }
+    },
+    "/api/ask": {
+      "post": {
+        "tags": ["documents"],
+        "summary": "Ask a question over the indexed corpus. Abstains when nothing matches (never fabricates).",
+        "requestBody": {
+          "required": true,
+          "content": { "application/json": { "schema": { "$ref": "#/components/schemas/AskRequest" } } }
+        },
+        "responses": {
+          "201": {
+            "description": "Cited answer (or abstention)",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/CitedAnswer" } } }
+          },
+          "400": { "description": "Invalid body", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } } }
+        }
+      }
+    },
+    "/api/health/rag": {
+      "get": {
+        "tags": ["health"],
+        "summary": "RAG pipeline health: indexed chunk count",
+        "responses": {
+          "200": {
+            "description": "Chunk count",
+            "content": {
+              "application/json": {
+                "schema": { "type": "object", "properties": { "status": { "type": "string" }, "chunks": { "type": "integer" } } }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/triage/items": {
+      "post": {
+        "tags": ["triage"],
+        "summary": "Ingest an item into the triage agent; low-confidence items land in the inbox",
+        "requestBody": {
+          "required": true,
+          "content": { "application/json": { "schema": { "$ref": "#/components/schemas/TriageIngestRequest" } } }
+        },
+        "responses": {
+          "201": {
+            "description": "Classification result",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/TriageResult" } } }
+          },
+          "400": { "description": "Invalid body", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } } }
+        }
+      }
+    },
+    "/api/inbox": {
+      "get": {
+        "tags": ["triage"],
+        "summary": "List open inbox items awaiting a human",
+        "responses": {
+          "200": {
+            "description": "Open inbox items",
+            "content": { "application/json": { "schema": { "type": "object", "properties": { "items": { "type": "array", "items": { "$ref": "#/components/schemas/InboxItem" } } } } } }
+          }
+        }
+      }
+    },
+    "/api/inbox/{id}/resolve": {
+      "post": {
+        "tags": ["triage"],
+        "summary": "Resolve an inbox item",
+        "parameters": [{ "name": "id", "in": "path", "required": true, "schema": { "type": "string", "format": "uuid" } }],
+        "responses": {
+          "201": {
+            "description": "Resolution result",
+            "content": { "application/json": { "schema": { "type": "object", "properties": { "ok": { "type": "boolean" } } } } }
+          },
+          "404": { "description": "Unknown inbox item", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } } }
+        }
+      }
+    },
+    "/api/approvals": {
+      "post": {
+        "tags": ["approvals"],
+        "summary": "Propose a side-effecting action; it stays pending until a human approves it",
+        "requestBody": {
+          "required": true,
+          "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ApprovalProposeRequest" } } }
+        },
+        "responses": {
+          "201": {
+            "description": "Approval created (pending)",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ApprovalRequest" } } }
+          },
+          "400": { "description": "Invalid body or unknown tool", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } } }
+        }
+      },
+      "get": {
+        "tags": ["approvals"],
+        "summary": "List pending approvals",
+        "responses": {
+          "200": {
+            "description": "Pending approvals",
+            "content": { "application/json": { "schema": { "type": "object", "properties": { "approvals": { "type": "array", "items": { "$ref": "#/components/schemas/ApprovalRequest" } } } } } }
+          }
+        }
+      }
+    },
+    "/api/approvals/{id}/approve": {
+      "post": {
+        "tags": ["approvals"],
+        "summary": "Approve a pending approval and execute the action once",
+        "parameters": [{ "name": "id", "in": "path", "required": true, "schema": { "type": "string", "format": "uuid" } }],
+        "responses": {
+          "201": {
+            "description": "Updated approval",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ApprovalRequest" } } }
+          },
+          "409": { "description": "Approval already decided", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } } }
+        }
+      }
+    },
+    "/api/approvals/{id}/reject": {
+      "post": {
+        "tags": ["approvals"],
+        "summary": "Reject a pending approval",
+        "parameters": [{ "name": "id", "in": "path", "required": true, "schema": { "type": "string", "format": "uuid" } }],
+        "responses": {
+          "201": {
+            "description": "Updated approval",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ApprovalRequest" } } }
+          },
+          "409": { "description": "Approval already decided", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } } }
+        }
+      }
+    },
+    "/api/runs": {
+      "post": {
+        "tags": ["runs"],
+        "summary": "Start an orchestrator run (queued via BullMQ)",
+        "requestBody": {
+          "required": true,
+          "content": { "application/json": { "schema": { "$ref": "#/components/schemas/RunPlanRequest" } } }
+        },
+        "responses": {
+          "201": {
+            "description": "Run queued",
+            "content": { "application/json": { "schema": { "type": "object", "properties": { "runId": { "type": "string" }, "jobId": { "type": "string" } } } } }
+          },
+          "400": { "description": "Invalid plan", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } } }
+        }
+      }
+    },
+    "/api/runs/{runId}": {
+      "get": {
+        "tags": ["runs"],
+        "summary": "Run status and step outputs",
+        "parameters": [{ "name": "runId", "in": "path", "required": true, "schema": { "type": "string" } }],
+        "responses": {
+          "200": {
+            "description": "Run status",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/RunStatus" } } }
+          },
+          "404": { "description": "Unknown run", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } } }
+        }
+      }
+    },
+    "/api/runs/{runId}/audit": {
+      "get": {
+        "tags": ["runs"],
+        "summary": "Audit trail for a run (every event carries promptVersion, model, tokens, cost, toolCalls)",
+        "parameters": [{ "name": "runId", "in": "path", "required": true, "schema": { "type": "string" } }],
+        "responses": {
+          "200": {
+            "description": "Audit events",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "events": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "event": { "type": "string" },
+                          "runId": { "type": "string" },
+                          "at": { "type": "string" },
+                          "detail": { "type": "object", "additionalProperties": true }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/runs/dead-letters/list": {
+      "get": {
+        "tags": ["runs"],
+        "summary": "Parked runs whose idempotent step exhausted retries (checkpoint preserved)",
+        "responses": {
+          "200": {
+            "description": "Dead letters",
+            "content": { "application/json": { "schema": { "type": "object", "properties": { "entries": { "type": "array", "items": { "type": "object", "additionalProperties": true } } } } } }
+          }
+        }
+      }
+    },
+    "/api/agents": {
+      "get": {
+        "tags": ["a2a"],
+        "summary": "List registered agent cards",
+        "responses": {
+          "200": {
+            "description": "Agent cards",
+            "content": { "application/json": { "schema": { "type": "object", "properties": { "agents": { "type": "array", "items": { "$ref": "#/components/schemas/AgentCard" } } } } } }
+          },
+          "401": { "description": "Not authenticated", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } } }
+        }
+      }
+    },
+    "/api/delegations": {
+      "post": {
+        "tags": ["a2a"],
+        "summary": "Delegate work between agents; budgets are checked before work",
+        "requestBody": {
+          "required": true,
+          "content": { "application/json": { "schema": { "$ref": "#/components/schemas/DelegationRequest" } } }
+        },
+        "responses": {
+          "201": {
+            "description": "Delegation outcome",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/DelegationResult" } } }
+          },
+          "401": { "description": "Not authenticated", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } } }
+        }
+      }
+    }
+  }
+}
