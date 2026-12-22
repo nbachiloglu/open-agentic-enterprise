@@ -34,7 +34,7 @@ describe('answerWithCitations', () => {
       'The refund policy states that customers may return items within thirty days for a full refund.';
     const chunk = makeChunk('11111111-1111-4111-8111-111111111111', 'Policy', text);
     const [embedding] = await embedder.embed([text]);
-    await store.upsert([{ ...chunk, embedding: embedding ?? [] }]);
+    await store.upsert([{ ...chunk, embedding: embedding ?? [], embeddingModel: embedder.name }]);
 
     const result = await answerWithCitations(
       { question: 'what is the refund policy', topK: 3 },
@@ -52,7 +52,7 @@ describe('answerWithCitations', () => {
     const text = 'The cafeteria serves lunch from twelve to two.';
     const chunk = makeChunk('22222222-2222-4222-8222-222222222222', 'Cafeteria', text);
     const [embedding] = await embedder.embed([text]);
-    await store.upsert([{ ...chunk, embedding: embedding ?? [] }]);
+    await store.upsert([{ ...chunk, embedding: embedding ?? [], embeddingModel: embedder.name }]);
 
     const result = await answerWithCitations(
       { question: 'quantum chromodynamics lattice calculations', topK: 3, minScore: 0.5 },

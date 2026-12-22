@@ -148,6 +148,27 @@ It exercises every API endpoint through a typed client:
 
 All views require authentication (Bearer token from login). The nav shell links every view.
 
+## AI provider configuration (ADR 0004)
+
+The RAG pipeline runs in one of three modes, selected entirely by env (see
+[.env.example](.env.example)):
+
+- **local** (default, no spend): deterministic hash embeddings, no network.
+- **docker**: model servers from `docker compose --profile models up`
+  (`EMBEDDING_BASE_URL`/`OPENAI_BASE_URL` pointing at 127.0.0.1:8081/8082).
+- **cloud**: any OpenAI-compatible endpoint (spend-gated, see PROJECT.md).
+
+Chat and embeddings are independent endpoints: `EMBEDDING_BASE_URL` falls back
+to `OPENAI_BASE_URL`, and `EMBEDDING_API_KEY` falls back to `OPENAI_API_KEY`
+only when the endpoint is the same — a cloud key never reaches another host.
+Every mode uses the same 768-dimension embedding space (`EMBEDDING_DIMENSIONS`
+in code, not env), so switching modes needs no schema change.
+
+> **Note — dev data policy (migration 0004):** the `vector(256) → vector(768)`
+> migration is destructive: it drops existing chunks and documents (the seed
+> script re-creates the demo dataset). This was approved for development data
+> only (2026-12-22). Never run it against data you care about.
+
 ## Status
 
 Phases 0–6 implemented on `develop`: RAG pipeline with citations and abstention,

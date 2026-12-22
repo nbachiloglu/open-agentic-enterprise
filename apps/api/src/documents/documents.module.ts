@@ -1,10 +1,11 @@
-import { Body, Controller, Get, Module, Post } from '@nestjs/common';
+import { Body, Controller, Get, Module, Post, ServiceUnavailableException } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
 import {
   answerWithCitations,
   answerWithModel,
   chunkText,
+  probeEmbedder,
   selectProviders,
   type EmbeddingProvider,
   type ProviderBundle,
@@ -12,7 +13,7 @@ import {
 } from '@relay/agents';
 import type { Chunk, CitedAnswer } from '@relay/shared';
 import { RolesGuard, RequireRoles } from '../auth/auth.module.js';
-import { PgVectorStore } from '../db/vector-store.js';
+import { PgVectorStore, countForeignEmbedderChunks } from '../db/vector-store.js';
 
 /**
  * Documents module: the RAG vertical slice behind HTTP (spec 000).
@@ -20,9 +21,12 @@ import { PgVectorStore } from '../db/vector-store.js';
  * Storage is Postgres+pgvector (ADR 0002, spec 001 AC 5): data survives
  * restarts; the VectorStore contract is unchanged from the in-memory store.
  *
- * Provider seam (roadmap Step 4): the embedder and the answer composer are
- * selected once at startup from env (LLM_PROVIDER etc.). With env unset the
- * deterministic local provider is used — behavior is unchanged (ADR 0003).
+ * Provider seam (roadmap Step 4; ADR 0004): the embedder and the answer
+ * composer are selected once at startup from env (LLM_PROVIDER etc.). With
+ * env unset the deterministic local provider is used. A startup dimension
+ * probe checks the embedder: a wrong-size vector fails startup loudly; an
+ * unreachable server does not block startup — upload/ask return 503 until
+ * the server answers (no silent hash fallback: different vector space).
  */
 
 const AskSchema = z.object({
@@ -35,12 +39,59 @@ export class DocumentsController {
   private readonly store: VectorStore = new PgVectorStore();
   private readonly providers: ProviderBundle = selectProviders();
   private readonly embedder: EmbeddingProvider = this.providers.embedder;
+  /**
+   * Startup dimension probe (ADR 0004). Resolves at boot:
+   * - 'ok': embedder answers with the expected dimension;
+   * - 'unavailable': server unreachable — upload/ask return 503 until it
+   *   answers again (re-probed on the next request after a failure).
+   * A wrong-size vector throws EmbeddingDimensionError: startup fails loudly.
+   */
+  private embedderProbe: Promise<'ok' | 'unavailable'> = this.runStartupProbe();
   /** Last model usage, for observability (PROJECT.md rank 5). */
   private lastUsage: { tokens: number; model: string; usageReported: boolean } | undefined;
+
+  private async runStartupProbe(): Promise<'ok' | 'unavailable'> {
+    try {
+      const result = await probeEmbedder(this.embedder);
+      if (result.status === 'unavailable') {
+        console.warn(
+          `[rag] embedding server unreachable at startup (${result.reason ?? 'unknown'}); ` +
+            'upload/ask return 503 until it answers. No fallback to the hash embedder.',
+        );
+        // Log the embedding-space guard state (ADR 0004): chunks from another
+        // embedder are ignored by retrieval; a non-zero count means re-embed.
+        void countForeignEmbedderChunks(this.embedder.name).then((n) => {
+          if (n > 0) {
+            console.warn(
+              `[rag] re-embed required: ${n} chunks from another embedder ` +
+                `(active: ${this.embedder.name}); retrieval ignores them`,
+            );
+          }
+        });
+      }
+      return result.status;
+    } catch (err) {
+      // EmbeddingDimensionError: misconfiguration — fail startup loudly.
+      throw err;
+    }
+  }
+
+  /** Resolve the probe; re-probe once after a failure so recovery is automatic. */
+  private async ensureEmbedderAvailable(): Promise<void> {
+    const status = await this.embedderProbe;
+    if (status === 'ok') return;
+    const result = await probeEmbedder(this.embedder);
+    if (result.status === 'ok') {
+      this.embedderProbe = Promise.resolve('ok');
+      return;
+    }
+    throw new ServiceUnavailableException('AI service unavailable');
+  }
 
   @Post('documents')
   @RequireRoles('admin', 'member')
   async upload(@Body() body: unknown): Promise<{ documentId: string; chunkCount: number }> {
+    await this.ensureEmbedderAvailable();
     const schema = z.object({ title: z.string().min(1).max(200), text: z.string().min(1) });
     const parsed = schema.safeParse(body);
     if (!parsed.success) {
@@ -49,14 +100,17 @@ export class DocumentsController {
     const documentId = randomUUID();
     const pieces = chunkText(parsed.data.text);
     const embeddings = await this.embedder.embed(pieces);
-    const chunks: Array<Chunk & { embedding: number[] }> = pieces.map((text, i) => ({
-      id: randomUUID(),
-      documentId,
-      documentTitle: parsed.data.title,
-      text,
-      ordinal: i,
-      embedding: embeddings[i] ?? [],
-    }));
+    const chunks: Array<Chunk & { embedding: number[]; embeddingModel: string }> = pieces.map(
+      (text, i) => ({
+        id: randomUUID(),
+        documentId,
+        documentTitle: parsed.data.title,
+        text,
+        ordinal: i,
+        embedding: embeddings[i] ?? [],
+        embeddingModel: this.embedder.name,
+      }),
+    );
     await this.store.upsert(chunks);
     return { documentId, chunkCount: chunks.length };
   }
@@ -64,6 +118,7 @@ export class DocumentsController {
   @Post('ask')
   @RequireRoles('admin', 'approver', 'member')
   async ask(@Body() body: unknown): Promise<CitedAnswer> {
+    await this.ensureEmbedderAvailable();
     const parsed = AskSchema.safeParse(body);
     if (!parsed.success) {
       return { answer: 'Invalid question.', citations: [] };

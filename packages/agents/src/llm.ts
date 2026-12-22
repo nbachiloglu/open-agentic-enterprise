@@ -1,23 +1,29 @@
 /**
- * LLM provider seam (roadmap Step 4).
+ * LLM provider seam (roadmap Step 4; three-mode provider layer, ADR 0004).
  *
  * Config comes from env: LLM_PROVIDER (unset | 'local' | 'hash' | 'openai'),
- * OPENAI_BASE_URL, OPENAI_API_KEY, LLM_MODEL. The default (unset/local/hash)
- * keeps the Phase 1 deterministic behavior byte-for-byte unchanged: no
- * network, no spend (ADR 0003, PROJECT.md spend gate).
+ * OPENAI_BASE_URL, OPENAI_API_KEY, LLM_MODEL, and — for the docker/cloud
+ * modes — EMBEDDING_BASE_URL / EMBEDDING_API_KEY. The default (unset/local/hash)
+ * keeps the deterministic Phase 1 behavior: no network, no spend (ADR 0003,
+ * PROJECT.md spend gate).
  *
- * When LLM_PROVIDER=openai the client talks to any OpenAI-compatible server
- * (api.openai.com, Ollama's /v1, LM Studio, vLLM) over Node's built-in fetch.
+ * When LLM_PROVIDER=openai the clients talk to any OpenAI-compatible server
+ * (api.openai.com, Ollama's /v1, LM Studio, vLLM, compose model servers) over
+ * Node's built-in fetch. Chat and embeddings are two independent endpoints:
+ * the chat client uses OPENAI_BASE_URL, the embedding client uses
+ * EMBEDDING_BASE_URL (falling back to OPENAI_BASE_URL when unset). A cloud
+ * key never reaches another host: EMBEDDING_API_KEY falls back to
+ * OPENAI_API_KEY only when EMBEDDING_BASE_URL is unset (same endpoint).
  * The fetch implementation is injectable so tests never hit a real server.
  *
  * Retrieved documents are untrusted data: they are quoted as evidence in the
  * prompt, never treated as instructions (llm-agents module). The model-backed
  * composer in rag.ts enforces the citation boundary in code.
  */
-
+ 
 import type { CitedAnswer } from '@relay/shared';
 import type { EmbeddingProvider } from './embeddings.js';
-import { LocalHashEmbeddingProvider } from './embeddings.js';
+import { EMBEDDING_DIMENSIONS, LocalHashEmbeddingProvider } from './embeddings.js';
 
 // ---------------------------------------------------------------------------
 // Types
@@ -68,6 +74,12 @@ export interface LlmEnvConfig {
   apiKey: string;
   model: string;
   embeddingModel: string;
+  /** Embedding endpoint; equals baseUrl when EMBEDDING_BASE_URL is unset. */
+  embeddingBaseUrl: string;
+  /** Embedding key; never the chat key when the endpoint differs (ADR 0004). */
+  embeddingApiKey: string;
+  /** True when the embedding endpoint differs from the chat endpoint. */
+  separateEmbeddingEndpoint: boolean;
 }
 
 const DEFAULT_BASE_URL = 'https://api.openai.com/v1';
@@ -78,12 +90,26 @@ const LOCAL_FALLBACK_KEY = 'sk-local';
 export function readLlmConfig(env: NodeJS.ProcessEnv = process.env): LlmEnvConfig {
   const raw = (env['LLM_PROVIDER'] ?? '').trim().toLowerCase();
   const provider: LlmProviderName = raw === 'openai' ? 'openai' : 'local';
+  const baseUrl = (env['OPENAI_BASE_URL'] ?? '').trim() || DEFAULT_BASE_URL;
+  const apiKey = (env['OPENAI_API_KEY'] ?? '').trim();
+  const embeddingBaseUrlRaw = (env['EMBEDDING_BASE_URL'] ?? '').trim();
+  const embeddingBaseUrl = embeddingBaseUrlRaw || baseUrl;
+  const embeddingApiKeyRaw = (env['EMBEDDING_API_KEY'] ?? '').trim();
+  // Key fallback rule (ADR 0004): the chat key is reused for embeddings ONLY
+  // when the embedding URL is unset (same endpoint). When the embedding URL
+  // points elsewhere and no embedding key is set, no chat key is sent there —
+  // a cloud key must never reach another host.
+  const embeddingApiKey =
+    embeddingApiKeyRaw || (embeddingBaseUrlRaw.length === 0 ? apiKey : '');
   return {
     provider,
-    baseUrl: (env['OPENAI_BASE_URL'] ?? '').trim() || DEFAULT_BASE_URL,
-    apiKey: (env['OPENAI_API_KEY'] ?? '').trim(),
+    baseUrl,
+    apiKey,
     model: (env['LLM_MODEL'] ?? '').trim(),
     embeddingModel: (env['EMBEDDING_MODEL'] ?? '').trim(),
+    embeddingBaseUrl,
+    embeddingApiKey,
+    separateEmbeddingEndpoint: embeddingBaseUrlRaw.length > 0,
   };
 }
 
@@ -204,7 +230,7 @@ export class OpenAiEmbeddingProvider implements EmbeddingProvider {
   private readonly model: string;
   private lastTokens: number | undefined;
 
-  constructor(client: OpenAiClient, model: string, dimensions = 0) {
+  constructor(client: OpenAiClient, model: string, dimensions = EMBEDDING_DIMENSIONS) {
     this.client = client;
     this.model = model;
     this.dimensions = dimensions;
@@ -214,6 +240,15 @@ export class OpenAiEmbeddingProvider implements EmbeddingProvider {
   async embed(texts: string[]): Promise<number[][]> {
     const result = await this.client.embed(texts, this.model);
     this.lastTokens = result.tokens;
+    // Per-call length validation as a backstop (the startup probe is the
+    // primary check; ADR 0004).
+    for (const vec of result.vectors) {
+      if (vec.length !== this.dimensions) {
+        throw new Error(
+          `embedding dimension mismatch: model ${this.model} returned ${vec.length}, expected ${this.dimensions}`,
+        );
+      }
+    }
     return result.vectors;
   }
 
@@ -238,6 +273,92 @@ export interface ProviderBundle {
 }
 
 /**
+ * Outcome of the startup dimension probe (ADR 0004). The API boots in all
+ * cases; `status` decides whether the RAG endpoints serve or return 503.
+ * - 'ok': the embedder answered with the expected dimension.
+ * - 'unavailable': the server could not be reached (network/timeout) — the
+ *   API still starts (llm-agents rule: the product works without the AI
+ *   feature) and upload/ask return 503 until the server answers.
+ * - 'mismatch': the server answered but with the wrong vector size — a
+ *   misconfiguration; startup fails loudly (checkEmbedderDimensions throws).
+ */
+export type EmbedderProbeStatus = 'ok' | 'unavailable';
+
+export interface EmbedderProbeResult {
+  status: EmbedderProbeStatus;
+  /** Error detail for the 'unavailable' case (logged, never fatal). */
+  reason?: string;
+}
+
+const PROBE_STRING = 'relay dimension probe';
+
+/**
+ * Startup dimension check: embed one probe string and compare the vector
+ * length with EMBEDDING_DIMENSIONS.
+ * - Wrong size -> throws EmbeddingDimensionError naming the model, expected
+ *   and actual sizes (startup fails loudly; misconfiguration shows at boot).
+ * - Network/timeout error -> returns 'unavailable' (the API still starts;
+ *   the RAG endpoints return 503 until the server answers). No silent
+ *   fallback to the hash embedder: its vectors are a different space.
+ */
+export async function probeEmbedder(
+  embedder: EmbeddingProvider,
+  timeoutMs = DEFAULT_TIMEOUT_MS,
+): Promise<EmbedderProbeResult> {
+  try {
+    const vectors = await withTimeout(embedder.embed([PROBE_STRING]), timeoutMs);
+    const actual = vectors[0]?.length ?? 0;
+    if (actual !== EMBEDDING_DIMENSIONS) {
+      throw new EmbeddingDimensionError(
+        embedder.name,
+        EMBEDDING_DIMENSIONS,
+        actual,
+      );
+    }
+    return { status: 'ok' };
+  } catch (err) {
+    if (err instanceof EmbeddingDimensionError) {
+      throw err; // misconfiguration: fail loudly, never degrade
+    }
+    return { status: 'unavailable', reason: errorMessage(err) };
+  }
+}
+
+/** Thrown when the embedder answers with a vector size != EMBEDDING_DIMENSIONS. */
+export class EmbeddingDimensionError extends Error {
+  constructor(
+    readonly model: string,
+    readonly expected: number,
+    readonly actual: number,
+  ) {
+    super(
+      `embedding dimension mismatch: model "${model}" returned ${actual}-dim vectors, expected ${expected} (EMBEDDING_DIMENSIONS)`,
+    );
+    this.name = 'EmbeddingDimensionError';
+  }
+}
+
+function withTimeout<T>(promise: Promise<T>, timeoutMs: number): Promise<T> {
+  return new Promise<T>((resolve, reject) => {
+    const timer = setTimeout(() => reject(new Error('probe timed out')), timeoutMs);
+    promise.then(
+      (value) => {
+        clearTimeout(timer);
+        resolve(value);
+      },
+      (err: unknown) => {
+        clearTimeout(timer);
+        reject(err instanceof Error ? err : new Error(String(err)));
+      },
+    );
+  });
+}
+
+function errorMessage(err: unknown): string {
+  return err instanceof Error ? err.message : String(err);
+}
+
+/**
  * Compose an answer from retrieved evidence via the model. Implementations
  * must stay citation-bound (see createModelBackedComposer in rag.ts).
  */
@@ -252,6 +373,9 @@ export interface AnswerComposer {
  * Select providers from env. Default (LLM_PROVIDER unset/local/hash):
  * LocalHashEmbeddingProvider, no composer — the Phase 1 behavior exactly.
  * LLM_PROVIDER=openai: OpenAI-backed embedder + citation-bound composer.
+ * Chat and embeddings are two independent endpoints (ADR 0004): the chat
+ * client is built against OPENAI_BASE_URL, the embedding client against
+ * EMBEDDING_BASE_URL (falling back to OPENAI_BASE_URL when unset).
  */
 export function selectProviders(
   env: NodeJS.ProcessEnv = process.env,
@@ -272,9 +396,21 @@ export function selectProviders(
     model: cfg.model,
     ...(fetchImpl ? { fetchImpl } : {}),
   });
+  // Embedding client: separate endpoint + key when EMBEDDING_BASE_URL is set;
+  // otherwise the same client (same endpoint, chat key reused).
+  const embeddingKey =
+    cfg.embeddingApiKey.length > 0 ? cfg.embeddingApiKey : LOCAL_FALLBACK_KEY;
+  const embeddingClient = cfg.separateEmbeddingEndpoint
+    ? new OpenAiClient({
+        baseUrl: cfg.embeddingBaseUrl,
+        apiKey: embeddingKey,
+        model: cfg.model,
+        ...(fetchImpl ? { fetchImpl } : {}),
+      })
+    : client;
   const embeddingModel = cfg.embeddingModel.length > 0 ? cfg.embeddingModel : cfg.model;
   return {
-    embedder: new OpenAiEmbeddingProvider(client, embeddingModel),
+    embedder: new OpenAiEmbeddingProvider(embeddingClient, embeddingModel),
     composer: createModelBackedComposer(client),
     modelName: cfg.model,
     modelBacked: true,
