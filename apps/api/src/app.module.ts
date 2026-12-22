@@ -5,8 +5,17 @@ import { DocumentsModule } from './documents/documents.module.js';
 import { OrchestratorModule } from './orchestrator/orchestrator.module.js';
 import { TriageModule } from './triage/triage.module.js';
 import { ApprovalModule } from './approval/approval.module.js';
+import { A2aModule } from './a2a/a2a.module.js';
 
 @Module({
-  imports: [HealthModule, AuthModule, DocumentsModule, OrchestratorModule, TriageModule, ApprovalModule],
+  imports: [
+    HealthModule,
+    AuthModule,
+    DocumentsModule,
+    OrchestratorModule,
+    TriageModule,
+    ApprovalModule,
+    A2aModule,
+  ],
 })
 export class AppModule {}
