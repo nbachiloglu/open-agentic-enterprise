@@ -81,7 +81,7 @@ cp .env.example .env   # defaults match docker-compose.yml
 pnpm --filter @relay/api db:push
 
 # 4. Run the API and the dashboard
-pnpm --filter @relay/api dev      # http://localhost:3000/api/health
+pnpm --filter @relay/api dev      # http://localhost:3000/api/health (Swagger UI: /api/docs)
 pnpm --filter @relay/web dev      # http://localhost:3001
 
 # 5. Seed the demo dataset (optional)
@@ -153,10 +153,12 @@ All views require authentication (Bearer token from login). The nav shell links 
 Phases 0–6 implemented on `develop`: RAG pipeline with citations and abstention,
 orchestrator with loop engineering (retries, checkpoints, budgets, dead-letter queue),
 triage agent with a human inbox, approval-gated actions with before/after audit, and
-A2A delegation with capability and budget checks. The dashboard (Step 1) is on
-`feat/web-dashboard`. See [PLAN.md](PLAN.md) for the phased
-roadmap, [DECISIONS.md](DECISIONS.md) for the decision log and `specs/` for the
-acceptance criteria behind each capability.
+A2A delegation with capability and budget checks. The multi-view dashboard is merged
+(login, ask/RAG, inbox, approvals, runs, agents), the API is documented with Swagger UI
+at `http://localhost:3000/api/docs`, and GitHub Actions CI (typecheck + tests) guards
+every push to `develop`. See [plans/roadmap.md](plans/roadmap.md) for next steps,
+[PLAN.md](PLAN.md) for the phased roadmap, [DECISIONS.md](DECISIONS.md) for the
+decision log and `specs/` for the acceptance criteria behind each capability.
 
 ## License
 
