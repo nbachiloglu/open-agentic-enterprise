@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { eq } from 'drizzle-orm';
+import { asc, eq } from 'drizzle-orm';
 import type {
   AuditEvent,
   AuditLog,
@@ -8,8 +8,9 @@ import type {
   DeadLetterQueue,
   ParkedRun,
 } from '@relay/agents';
+import type { InboxItem, TriageCategory } from '@relay/shared';
 import { getDb, type Db } from './client.js';
-import { auditLog, deadLetters, runs } from './schema.js';
+import { auditLog, deadLetters, inbox, runs } from './schema.js';
 
 /**
  * Postgres adapters for the orchestrator ports (spec 001): checkpoints in
@@ -109,5 +110,67 @@ export class PgDeadLetterQueue implements DeadLetterQueue {
       error: row.error,
       parkedAt: row.parkedAt.toISOString(),
     }));
+  }
+}
+
+/** Human inbox store (spec 002). Agents add; only humans resolve. */
+export class PgInboxStore {
+  private readonly db: Db;
+
+  constructor(db: Db = getDb()) {
+    this.db = db;
+  }
+
+  async add(item: {
+    itemId: string;
+    category: TriageCategory;
+    confidence: number;
+    text: string;
+  }): Promise<InboxItem> {
+    const id = randomUUID();
+    const now = new Date();
+    await this.db.insert(inbox).values({
+      id,
+      itemId: item.itemId,
+      category: item.category,
+      confidence: item.confidence,
+      text: item.text,
+      status: 'open',
+      createdAt: now,
+    });
+    return {
+      id,
+      itemId: item.itemId,
+      category: item.category,
+      confidence: item.confidence,
+      text: item.text,
+      status: 'open',
+      createdAt: now.toISOString(),
+    };
+  }
+
+  async listOpen(): Promise<InboxItem[]> {
+    const rows = await this.db
+      .select()
+      .from(inbox)
+      .where(eq(inbox.status, 'open'))
+      .orderBy(asc(inbox.createdAt));
+    return rows.map((row) => ({
+      id: row.id,
+      itemId: row.itemId,
+      category: row.category as TriageCategory,
+      confidence: row.confidence,
+      text: row.text,
+      status: 'open',
+      createdAt: row.createdAt.toISOString(),
+    }));
+  }
+
+  async resolve(id: string, by: string): Promise<boolean> {
+    const result = await this.db
+      .update(inbox)
+      .set({ status: 'resolved', resolvedAt: new Date(), resolvedBy: by })
+      .where(eq(inbox.id, id));
+    return result.rowCount !== null && result.rowCount > 0;
   }
 }

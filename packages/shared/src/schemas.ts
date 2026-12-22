@@ -69,3 +69,39 @@ export const CitedAnswerSchema = z.object({
   ),
 });
 export type CitedAnswer = z.infer<typeof CitedAnswerSchema>;
+
+/** Triage categories (spec 002, capability C2). Fixed enum: the classifier
+ *  never invents a category; unknown content becomes `other`. */
+export const TriageCategory = z.enum(['expense', 'access', 'bug', 'question', 'other']);
+export type TriageCategory = z.infer<typeof TriageCategory>;
+
+/** One incoming item to classify (a ticket, email or request). */
+export const TriageItemSchema = z.object({
+  id: z.string().uuid(),
+  source: z.string().min(1).max(100),
+  text: z.string().min(1).max(10_000),
+});
+export type TriageItem = z.infer<typeof TriageItemSchema>;
+
+/** Classification outcome. Below-threshold confidence routes to the inbox. */
+export const TriageResultSchema = z.object({
+  itemId: z.string().uuid(),
+  category: TriageCategory,
+  confidence: z.number().min(0).max(1),
+  needsHuman: z.boolean(),
+});
+export type TriageResult = z.infer<typeof TriageResultSchema>;
+
+/** A human-inbox item: an agent-proposed decision awaiting a human. */
+export const InboxItemSchema = z.object({
+  id: z.string().uuid(),
+  itemId: z.string().uuid(),
+  category: TriageCategory,
+  confidence: z.number().min(0).max(1),
+  text: z.string(),
+  status: z.enum(['open', 'resolved']),
+  createdAt: z.string(),
+  resolvedAt: z.string().optional(),
+  resolvedBy: z.string().optional(),
+});
+export type InboxItem = z.infer<typeof InboxItemSchema>;
