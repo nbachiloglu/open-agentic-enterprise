@@ -87,3 +87,16 @@ export const inbox = pgTable('inbox', {
   resolvedAt: timestamp('resolved_at', { withTimezone: true }),
   resolvedBy: varchar('resolved_by', { length: 100 }),
 });
+
+/** Approval requests (spec 003): agent-proposed actions awaiting a human. */
+export const approvals = pgTable('approvals', {
+  id: uuid('id').primaryKey(),
+  itemId: uuid('item_id').notNull(),
+  toolName: varchar('tool_name', { length: 100 }).notNull(),
+  input: jsonb('input').notNull(),
+  status: varchar('status', { length: 20 }).notNull().default('pending'),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  decidedBy: varchar('decided_by', { length: 100 }),
+  decidedAt: timestamp('decided_at', { withTimezone: true }),
+  executedAt: timestamp('executed_at', { withTimezone: true }),
+});
