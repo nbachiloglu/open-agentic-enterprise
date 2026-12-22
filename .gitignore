@@ -27,5 +27,7 @@ STATUS.md
 .DS_Store
 .idea/
 
+# TypeScript incremental build info
+*.tsbuildinfo
+
 # Vendor reference clones (read-only)
-vendor/*.tsbuildinfo
