@@ -132,12 +132,29 @@ docs/
 .agents/        # agent rules kit (PROJECT.md, rules, playbooks)
 ```
 
+## Dashboard
+
+The web app (`apps/web`) is a multi-view dashboard built with Next.js 15 App Router + React 19.
+It exercises every API endpoint through a typed client:
+
+| View | Route | What it does |
+|------|-------|-------------|
+| Login | `/` | Sign in with email + password; token stored in sessionStorage |
+| Ask / RAG | `/ask` | Upload documents, ask questions, see cited answers or abstention |
+| Inbox | `/inbox` | Review triage items awaiting human action, resolve them |
+| Approvals | `/approvals` | Propose side-effecting actions, approve or reject pending ones |
+| Runs | `/runs` | Start orchestrator runs, poll status, view audit trail, inspect dead letters |
+| Agents | `/agents` | Browse agent cards, delegate work via A2A |
+
+All views require authentication (Bearer token from login). The nav shell links every view.
+
 ## Status
 
 Phases 0–6 implemented on `develop`: RAG pipeline with citations and abstention,
 orchestrator with loop engineering (retries, checkpoints, budgets, dead-letter queue),
 triage agent with a human inbox, approval-gated actions with before/after audit, and
-A2A delegation with capability and budget checks. See [PLAN.md](PLAN.md) for the phased
+A2A delegation with capability and budget checks. The dashboard (Step 1) is on
+`feat/web-dashboard`. See [PLAN.md](PLAN.md) for the phased
 roadmap, [DECISIONS.md](DECISIONS.md) for the decision log and `specs/` for the
 acceptance criteria behind each capability.
 
