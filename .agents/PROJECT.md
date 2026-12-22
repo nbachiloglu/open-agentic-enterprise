@@ -97,7 +97,9 @@ evals by default, no spend without asking.
 
 ## Gates (ask before)
 - Any spend (LLM API credits, cloud hosting).
-- Any push to a remote or deploy to a public environment.
+- Merging into `main` or any release/tag (ask once the first version is
+  ready; user granted 2026-12-22: full autonomy for develop-branch work).
+- Deploy to a public environment.
 - Destructive migrations; new dependencies beyond PLAN.md §3.1.
 - Changing an accepted ADR (superseding ADR required).
 
@@ -117,7 +119,9 @@ evals by default, no spend without asking.
 - Merge strategy: squash
 - Pull request required to merge: yes (solo project: self-review only)
 - Live check before merge: `pnpm lint && pnpm typecheck && pnpm test` (once Phase 1 lands)
-- Agent pushes the integration branch in autonomous runs (`kit-step push`): no
+- Agent pushes the integration branch in autonomous runs (`kit-step push`): yes
+  (user granted 2026-12-22: full autonomy on develop until the first version is
+  done; merges into `main` still require asking)
 - AI attribution trailer on commits: none
 
 ## Project hard rules
