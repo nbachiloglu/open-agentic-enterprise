@@ -84,7 +84,7 @@ evals by default, no spend without asking.
 - none
 
 ## Active modules
-<!-- (unconfirmed) — proposed 2026-12-21, awaiting user confirmation. -->
+<!-- Confirmed 2026-12-22 by the user ("do housekeeping"). -->
 | Module | Why |
 |--------|-----|
 | architecture | Multi-part system, ADRs and C4 diagrams required (PLAN.md §3) |
@@ -107,7 +107,8 @@ evals by default, no spend without asking.
 
 ## Git workflow
 - Kit copies in .agents/ (rules, playbooks): committed
-- Kit hooks: off until the user configures them (no Husky yet)
+- Kit hooks: on — a pre-commit hook runs on every commit (warns on new docs
+  outside docs/ and scans staged content for secret-shaped strings)
 - STATUS.md: local (in .git/info/exclude)
 - Workflow: develop-branch (integration branch `develop`; `main` gets finished versions)
 - Default branch: main
