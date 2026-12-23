@@ -35,6 +35,11 @@ agent abstains.
   startup logs the count of chunks needing re-embed.
 - Retrieval thresholds are per-embedder (embedder property, no env override):
   hash and real-model score ranges differ.
+- Cost observability carries a pricing marker (plan 3f / AC6): audit/usage
+  metadata records `pricing: 'none'` when no provider reported usage (local
+  or docker mode — zero cost is structural, not measured) and
+  `pricing: 'reported'` when a provider reported usage/cost. No pricing
+  table exists; the marker only says whether a report arrived.
 
 ## Acceptance criteria
 - Given a document indexed, when a question matches its content, then the
