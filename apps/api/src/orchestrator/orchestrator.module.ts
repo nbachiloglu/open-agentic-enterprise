@@ -62,7 +62,9 @@ export function buildOrchestrator(): { orchestrator: Orchestrator; tools: ToolRe
   // selected model. Default env keeps 'local-hash-v1' with zero tokens/cost
   // (the Orchestrator default); LLM_PROVIDER=openai records the model name.
   // Tokens/cost stay 0 here: the orchestrator makes no model calls itself;
-  // model-backed RAG usage is recorded by the documents module.
+  // model-backed RAG usage is recorded by the documents module. The pricing
+  // marker says WHY cost is zero: 'none' = no pricing exists (local/docker);
+  // it becomes 'reported' only where a provider reports usage (plan 3f).
   const providers = selectProviders();
   const orchestrator = new Orchestrator({
     tools,
@@ -75,6 +77,7 @@ export function buildOrchestrator(): { orchestrator: Orchestrator; tools: ToolRe
       tokens: 0,
       cost: 0,
       toolCalls: [],
+      pricing: 'none',
     },
   });
   return { orchestrator, tools };

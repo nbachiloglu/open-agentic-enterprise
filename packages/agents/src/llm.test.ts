@@ -3,6 +3,7 @@ import {
   EmbeddingDimensionError,
   OpenAiClient,
   OpenAiEmbeddingProvider,
+  derivePricingMarker,
   probeEmbedder,
   readLlmConfig,
   selectProviders,
@@ -199,6 +200,75 @@ describe('OpenAiClient', () => {
     });
     const result = await client.chat([{ role: 'user', content: 'q' }]);
     expect(result.usage).toBeUndefined();
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Pricing marker (plan 3f / AC6): 'none' vs 'reported'
+// ---------------------------------------------------------------------------
+
+describe('derivePricingMarker (plan 3f)', () => {
+  it('is "none" when no usage was reported (local/docker: zero cost is structural)', () => {
+    expect(derivePricingMarker(undefined)).toBe('none');
+  });
+
+  it('is "reported" when the provider reported usage', () => {
+    expect(derivePricingMarker({ totalTokens: 42 })).toBe('reported');
+  });
+});
+
+describe('pricing marker through the model-backed path', () => {
+  it('marks "reported" when the fake server sends usage, "none" when it does not', async () => {
+    const chunk = makeChunk(
+      '66666666-6666-4666-8666-666666666666',
+      'Policy',
+      'REFUND-TOKEN-WINDOW thirty days',
+    );
+
+    // Server reports usage -> marker 'reported'.
+    const withUsage = fakeFetch({
+      embeddings: { vectors: [fakeVec(0)] },
+      chat: { content: 'ok', usage: { prompt_tokens: 10, completion_tokens: 5, total_tokens: 15 } },
+    });
+    const bundleReported = selectProviders(OPENAI_ENV, withUsage.fetchImpl);
+    const storeReported = new InMemoryVectorStore();
+    await storeReported.upsert([
+      { ...chunk, embedding: fakeVec(0), embeddingModel: bundleReported.embedder.name },
+    ]);
+    const markers: string[] = [];
+    await answerWithModel(
+      {
+        question: 'refund',
+        minScore: 0.5,
+        onUsage: (u) => markers.push(derivePricingMarker(u)),
+      },
+      storeReported,
+      bundleReported.embedder,
+      bundleReported.composer!,
+    );
+
+    // Server reports no usage -> marker 'none' (usage is undefined).
+    const withoutUsage = fakeFetch({
+      embeddings: { vectors: [fakeVec(0)] },
+      chat: { content: 'ok' },
+    });
+    const bundleNone = selectProviders(OPENAI_ENV, withoutUsage.fetchImpl);
+    const storeNone = new InMemoryVectorStore();
+    await storeNone.upsert([
+      { ...chunk, embedding: fakeVec(0), embeddingModel: bundleNone.embedder.name },
+    ]);
+    await answerWithModel(
+      {
+        question: 'refund',
+        minScore: 0.5,
+        onUsage: (u) => markers.push(derivePricingMarker(u)),
+      },
+      storeNone,
+      bundleNone.embedder,
+      bundleNone.composer!,
+    );
+
+    expect(markers).toEqual(['reported', 'none']);
   });
 });
 

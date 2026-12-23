@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import type { RunBudget, RunPlan, RunStep } from '@relay/shared';
 import type { ToolRegistry } from '@relay/tools';
+import type { PricingMarker } from './llm.js';
 
 /**
  * Orchestrator (spec 001): deterministic loop engine.
@@ -129,6 +130,13 @@ export interface ObservabilityMetadata {
   tokens: number;
   cost: number;
   toolCalls: string[];
+  /**
+   * Why `cost` is zero (plan 3f / AC6): 'none' = no pricing exists (local
+   * or docker mode — zero cost is structural, not measured); 'reported' =
+   * a provider reported usage/cost. Absent only for metadata built before
+   * the marker existed; the orchestrator default is 'none'.
+   */
+  pricing?: PricingMarker;
 }
 
 export interface RunResult {
@@ -158,6 +166,9 @@ export class Orchestrator {
       tokens: 0,
       cost: 0,
       toolCalls: [],
+      // No provider runs by default: zero cost is structural, not measured
+      // (plan 3f / AC6).
+      pricing: 'none',
     };
   }
 
@@ -313,6 +324,12 @@ export class Orchestrator {
         tokens: this.observability.tokens,
         cost: this.observability.cost,
         toolCalls: this.observability.toolCalls,
+        // Why cost is zero (plan 3f / AC6): 'none' = no pricing exists,
+        // 'reported' = provider reported usage. Optional so metadata built
+        // before the marker still serializes; undefined is omitted.
+        ...(this.observability.pricing !== undefined
+          ? { pricing: this.observability.pricing }
+          : {}),
       },
     });
   }

@@ -5,9 +5,11 @@ import {
   answerWithCitations,
   answerWithModel,
   chunkText,
+  derivePricingMarker,
   probeEmbedder,
   selectProviders,
   type EmbeddingProvider,
+  type PricingMarker,
   type ProviderBundle,
   type VectorStore,
 } from '@relay/agents';
@@ -48,7 +50,13 @@ export class DocumentsController {
    */
   private embedderProbe: Promise<'ok' | 'unavailable'> = this.runStartupProbe();
   /** Last model usage, for observability (PROJECT.md rank 5). */
-  private lastUsage: { tokens: number; model: string; usageReported: boolean } | undefined;
+  private lastUsage: {
+    tokens: number;
+    model: string;
+    usageReported: boolean;
+    /** Why cost is zero: 'none' = no pricing exists; 'reported' = provider reported (plan 3f). */
+    pricing: PricingMarker;
+  } | undefined;
 
   private async runStartupProbe(): Promise<'ok' | 'unavailable'> {
     try {
@@ -138,11 +146,14 @@ export class DocumentsController {
           onUsage: (usage) => {
             // Observability: record what the server reported. When a local
             // server sends no usage, tokens stay 0 and usageReported=false
-            // notes that (PROJECT.md rank 5).
+            // notes that (PROJECT.md rank 5). The pricing marker says WHY
+            // cost is zero: 'reported' when the provider reported usage,
+            // else 'none' — no pricing exists (plan 3f / AC6).
             this.lastUsage = {
               tokens: usage?.totalTokens ?? 0,
               model: this.providers.modelName,
               usageReported: usage !== undefined,
+              pricing: derivePricingMarker(usage),
             };
           },
         },
@@ -156,7 +167,9 @@ export class DocumentsController {
   }
 
   /** Observability peek for the model-backed path (undefined = default). */
-  usage(): { tokens: number; model: string; usageReported: boolean } | undefined {
+  usage():
+    | { tokens: number; model: string; usageReported: boolean; pricing: PricingMarker }
+    | undefined {
     return this.lastUsage;
   }
 

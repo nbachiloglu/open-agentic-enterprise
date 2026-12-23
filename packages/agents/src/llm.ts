@@ -53,6 +53,25 @@ export interface UsageInfo {
   totalTokens?: number;
 }
 
+/**
+ * Cost-observability marker (plan 3f / AC6): distinguishes "no pricing
+ * exists" from "provider reported usage/cost".
+ * - 'none': local or docker mode — no cloud provider; zero cost is
+ *   structural, not measured.
+ * - 'reported': a provider (cloud or any server) reported usage.
+ * No pricing table exists; the marker only says whether a report arrived.
+ */
+export type PricingMarker = 'none' | 'reported';
+
+/**
+ * Derive the pricing marker from a usage report: 'reported' when the
+ * provider actually reported usage (usage !== undefined), else 'none'
+ * (plan 3f).
+ */
+export function derivePricingMarker(usage: UsageInfo | undefined): PricingMarker {
+  return usage === undefined ? 'none' : 'reported';
+}
+
 export interface EmbeddingResult {
   vectors: number[][];
   /** Token count reported by the server, if any. */

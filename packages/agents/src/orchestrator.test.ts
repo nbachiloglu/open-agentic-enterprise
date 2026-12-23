@@ -121,6 +121,53 @@ describe('orchestrator: observability traceability (spec 005, quality priority 5
     expect(completed!.detail['cost']).toBeDefined();
     expect(completed!.detail['toolCalls']).toBeDefined();
   });
+
+  it('marks pricing as "none" by default: zero cost is structural, not measured', async () => {
+    // Plan 3f / AC6: with no provider configured the audit trail must say
+    // WHY cost is zero — 'none' (no pricing exists), not a measured 0.
+    const h = harness();
+    h.tools.register(makeTool('one', async () => 'first'));
+
+    const plan = makePlan({ name: 'one-step', steps: [{ id: 's1', name: 'first', tool: 'one' }] });
+    const result = await h.orchestrator.run(plan);
+
+    expect(result.status).toBe('completed');
+    const events = await h.audit.list(plan.id);
+    const started = events.find((e) => e.event === 'run.started');
+    const completed = events.find((e) => e.event === 'run.completed');
+    expect(started!.detail['pricing']).toBe('none');
+    expect(completed!.detail['pricing']).toBe('none');
+  });
+
+  it('carries the pricing marker given in observability metadata', async () => {
+    // When a run is wired with provider-reported usage, the marker passes
+    // through into the audit detail as 'reported' (plan 3f / AC6).
+    const h = harness();
+    const reported = new Orchestrator({
+      tools: h.tools,
+      checkpoints: h.checkpoints,
+      audit: h.audit,
+      dlq: h.dlq,
+      now: () => 0,
+      observability: {
+        promptVersion: '1.0.0',
+        model: 'test-model',
+        tokens: 42,
+        cost: 0.01,
+        toolCalls: [],
+        pricing: 'reported',
+      },
+    });
+    h.tools.register(makeTool('one', async () => 'first'));
+
+    const plan = makePlan({ name: 'one-step', steps: [{ id: 's1', name: 'first', tool: 'one' }] });
+    const result = await reported.run(plan);
+
+    expect(result.status).toBe('completed');
+    const events = await h.audit.list(plan.id);
+    const started = events.find((e) => e.event === 'run.started');
+    expect(started!.detail['pricing']).toBe('reported');
+  });
 });
 
 describe('orchestrator: retries (AC 1)', () => {
