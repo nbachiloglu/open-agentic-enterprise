@@ -103,10 +103,26 @@ export class InMemoryDeadLetterQueue implements DeadLetterQueue {
 // Step execution
 // ---------------------------------------------------------------------------
 
+/**
+ * Token usage reported by a step. The run loop accumulates it across steps
+ * and enforces the plan's maxTokens budget (review finding F3).
+ */
+export interface TokenUsage {
+  /** Tokens consumed so far in this run. */
+  tokens: number;
+}
+
 export interface StepContext {
   runId: string;
   /** Outputs of previously completed steps, keyed by step id. */
   outputs: Record<string, unknown>;
+  /**
+   * Accumulator the step reports token usage into (review finding F3).
+   * Steps that call a model add their usage here; the run loop reads it
+   * after each step to enforce budgets.maxTokens. Steps that make no model
+   * calls simply leave it untouched.
+   */
+  usage: TokenUsage;
 }
 
 export type StepFn = (ctx: StepContext) => Promise<unknown>;
@@ -178,7 +194,7 @@ export class Orchestrator {
    * Wall-time budget is measured from the original run start (stored in the
    * checkpoint) so a resumed run cannot reset the clock.
    */
-  async run(plan: RunPlan, ctx: StepContext = { runId: plan.id, outputs: {} }): Promise<RunResult> {
+  async run(plan: RunPlan, ctx: StepContext = { runId: plan.id, outputs: {}, usage: { tokens: 0 } }): Promise<RunResult> {
     const existing = await this.deps.checkpoints.load(plan.id);
     const resumed = existing !== undefined && existing.status === 'running';
     const runStartedAt = resumed ? Date.parse(existing.updatedAt) : this.now();
@@ -199,7 +215,11 @@ export class Orchestrator {
       await this.audit('run.started', plan.id, { name: plan.name, stepCount: plan.steps.length });
     }
 
-    const context: StepContext = { runId: plan.id, outputs: cp.outputs };
+    // The caller-provided usage accumulator is the run's token counter:
+    // steps report into it and the loop enforces budgets.maxTokens against
+    // it (review finding F3). A resumed run starts counting from the
+    // accumulator it is given (usage is not checkpointed).
+    const context: StepContext = { runId: plan.id, outputs: cp.outputs, usage: ctx.usage };
     // Attempts used per step in this process; persisted on the checkpoint so
     // a resumed run does not get a fresh retry budget.
     const attemptsByStep: Record<string, number> = {};
@@ -226,6 +246,16 @@ export class Orchestrator {
         cp.updatedAt = new Date(this.now()).toISOString();
         await this.deps.checkpoints.save(cp);
         await this.audit('step.completed', plan.id, { stepId: step.id, name: step.name });
+        // Budget: token usage (review finding F3). Steps report usage
+        // through the context accumulator; a run whose total exceeds the
+        // plan's maxTokens budget fails, mirroring the maxSteps behavior.
+        // maxTokens = 0 means "no cap" (the makePlan default).
+        if (
+          plan.budgets.maxTokens > 0 &&
+          context.usage.tokens > plan.budgets.maxTokens
+        ) {
+          return this.fail(cp, plan, 'budget-exceeded: max tokens');
+        }
         continue;
       }
 
