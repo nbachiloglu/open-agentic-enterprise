@@ -123,12 +123,12 @@ export class DocumentsController {
     if (!parsed.success) {
       return { answer: 'Invalid question.', citations: [] };
     }
-    // minScore 0.35: the hash embedder (ADR 0003) is lexical, not semantic,
-    // so unrelated questions still share some n-gram overlap. The threshold
-    // is tuned so irrelevant questions abstain; revisit with real embeddings.
+    // The retrieval threshold is an embedder PROPERTY (ADR 0004, plan 3e):
+    // hash and real-model score ranges differ, so one shared threshold would
+    // break the other mode. Values are eval-derived (rag.eval.test.ts).
     const question = parsed.data.question;
     const topK = parsed.data.topK ?? 5;
-    const minScore = 0.35;
+    const minScore = this.embedder.minScore;
     if (this.providers.composer) {
       const answer = await answerWithModel(
         {

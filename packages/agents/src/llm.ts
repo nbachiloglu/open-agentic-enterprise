@@ -226,6 +226,14 @@ export class OpenAiClient {
 export class OpenAiEmbeddingProvider implements EmbeddingProvider {
   readonly name: string;
   readonly dimensions: number;
+  /**
+   * Retrieval threshold for real (non-hash) embedders (ADR 0004, plan 3e):
+   * semantic embedders like bge-base-en-v1.5 separate relevant from unrelated
+   * passages cleanly, so the threshold sits in the measured gap between the
+   * two score distributions (see rag.eval.test.ts and DECISIONS.md
+   * D-20261223-embedder-thresholds). Higher than the lexical hash threshold.
+   */
+  readonly minScore = 0.45;
   private readonly client: OpenAiClient;
   private readonly model: string;
   private lastTokens: number | undefined;
