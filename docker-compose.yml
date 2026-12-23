@@ -1,4 +1,6 @@
 # Relay local environment: Postgres 16 with pgvector + Redis 7.
+# Model services (profile "models"): chat + embedding servers on loopback
+# ports 8081/8082, plus a one-shot idempotent model fetch (sha256-verified).
 services:
   postgres:
     image: pgvector/pgvector:pg16
@@ -27,6 +29,64 @@ services:
       interval: 5s
       timeout: 3s
       retries: 10
+
+  # One-shot: downloads the pinned GGUF files into ./models (bind mount,
+  # git-ignored) and verifies sha256, then exits 0. Idempotent: existing
+  # files with a matching checksum are skipped. Runs as the host user so
+  # files are not root-owned (UID/GID from .env, see .env.example).
+  models-fetch:
+    image: curlimages/curl:8.11.1
+    profiles: ["models"]
+    user: "${UID:-1000}:${GID:-1000}"
+    volumes:
+      - ./models:/models
+      - ./scripts/fetch-models.sh:/fetch-models.sh:ro
+    entrypoint: ["sh", "/fetch-models.sh"]
+    environment:
+      MODEL_DIR: /models
+
+  # Chat model server (Qwen3-4B-Instruct-2507 Q4_K_M, Apache-2.0).
+  # Loopback-only publish; the image ships its own HEALTHCHECK (curl /health).
+  # Pinned to a build with qwen3 architecture support (b5350; older tags
+  # reject the qwen3 GGUF arch).
+  llm-server:
+    image: ghcr.io/ggml-org/llama.cpp:server-b5350
+    profiles: ["models"]
+    command:
+      - --model
+      - /models/Qwen3-4B-Instruct-2507-Q4_K_M.gguf
+      - --host
+      - 0.0.0.0
+      - --port
+      - "8080"
+    ports:
+      - '127.0.0.1:8081:8080'
+    volumes:
+      - ./models:/models:ro
+    depends_on:
+      models-fetch:
+        condition: service_completed_successfully
+
+  # Embedding server (bge-base-en-v1.5 f16, MIT, 768-dim).
+  # --embedding makes the server answer /v1/embeddings only.
+  embedding-server:
+    image: ghcr.io/ggml-org/llama.cpp:server-b5350
+    profiles: ["models"]
+    command:
+      - --model
+      - /models/bge-base-en-v1.5-f16.gguf
+      - --embedding
+      - --host
+      - 0.0.0.0
+      - --port
+      - "8080"
+    ports:
+      - '127.0.0.1:8082:8080'
+    volumes:
+      - ./models:/models:ro
+    depends_on:
+      models-fetch:
+        condition: service_completed_successfully
 
 volumes:
   pgdata:
