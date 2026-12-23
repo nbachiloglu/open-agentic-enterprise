@@ -59,12 +59,12 @@ flowchart TB
 
 - **Language:** TypeScript end-to-end (strict mode)
 - **API:** NestJS (REST + WebSocket), OpenAPI contract
-- **Frontend:** Next.js 15 (App Router, React 19), Tailwind CSS, shadcn/ui
-- **Agents:** custom orchestrator (no framework lock-in) with A2A agent cards, MCP tools, structured outputs validated with Zod
+- **Frontend:** Next.js 15 (App Router, React 19) with inline styles — Tailwind/shadcn planned, not implemented
+- **Agents:** custom orchestrator (no framework lock-in) with A2A agent cards, MCP-shaped tool registry (official MCP SDK deferred), structured outputs validated with Zod
 - **RAG:** PostgreSQL 16 + pgvector; ingestion pipeline with chunking + embeddings
 - **Queue:** Redis + BullMQ for agent jobs, retries, dead-letter queue
-- **Observability:** OpenTelemetry traces, structured logs with correlation IDs
-- **Dev:** Docker Compose (postgres, redis, app), pnpm workspaces, Vitest, ESLint + Prettier
+- **Observability:** runId correlation across audit log, checkpoints and DLQ — OpenTelemetry planned, not implemented
+- **Dev:** Docker Compose (postgres, redis, app), pnpm workspaces, Vitest
 - **Process:** spec-driven development — `specs/` (capability specs with acceptance criteria) + `docs/adr/` (architecture decision records)
 
 ## Quickstart
