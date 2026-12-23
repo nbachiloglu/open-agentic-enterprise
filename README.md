@@ -148,17 +148,23 @@ It exercises every API endpoint through a typed client:
 
 All views require authentication (Bearer token from login). The nav shell links every view.
 
-## AI provider configuration (ADR 0004)
+## Three ways to run (AI provider layer, ADR 0004)
 
 The RAG pipeline runs in one of three modes, selected entirely by env (see
-[.env.example](.env.example)):
+[.env.example](.env.example)). Cost is 0 unless a cloud provider is selected.
 
-- **local** (default, no spend): deterministic hash embeddings, no network.
-- **docker**: model servers from `docker compose --profile models up`
-  (`EMBEDDING_BASE_URL`/`OPENAI_BASE_URL` pointing at 127.0.0.1:8081/8082).
-- **cloud**: any OpenAI-compatible endpoint (spend-gated, see PROJECT.md).
+| Mode | Trigger | Models | Cost |
+|------|---------|--------|------|
+| **local** (default) | no provider env | deterministic hash embedder (768-dim), no network | 0 |
+| **docker** | `LLM_PROVIDER=openai` + 127.0.0.1 URLs | Qwen3-4B-Instruct-2507 (chat) + bge-base-en-v1.5 (embeddings) | 0 |
+| **cloud** | `LLM_PROVIDER=openai` + real base URL + key | any OpenAI-compatible endpoint | spend (gated) |
 
-### Docker mode (one-command demo, cost 0)
+### Local (default)
+
+The Quickstart above is the local mode: no provider env is needed, the hash
+embedder is deterministic, tests and the suite run offline, cost is 0.
+
+### Docker (one-command demo, cost 0)
 
 ```bash
 # 1. Start Postgres + Redis + the model servers (chat :8081, embeddings :8082)
@@ -183,7 +189,16 @@ Chat and embeddings are independent endpoints: `EMBEDDING_BASE_URL` falls back
 to `OPENAI_BASE_URL`, and `EMBEDDING_API_KEY` falls back to `OPENAI_API_KEY`
 only when the endpoint is the same — a cloud key never reaches another host.
 Every mode uses the same 768-dimension embedding space (`EMBEDDING_DIMENSIONS`
-in code, not env), so switching modes needs no schema change.
+in code, not env), so switching modes needs no schema change. Retrieval
+thresholds are per-embedder properties (hash 0.35, bge 0.45 — eval-derived,
+see DECISIONS.md `D-20261223-embedder-thresholds`), so switching modes never
+breaks the abstain/recall balance.
+
+### Cloud (spend-gated)
+
+Set `LLM_PROVIDER=openai` with a real base URL and key (plus `EMBEDDING_MODEL`
+returning 768-dim vectors, or `dimensions: 768` in the request). Any spend
+requires approval first (PROJECT.md gate).
 
 > **Note — dev data policy (migration 0004):** the `vector(256) → vector(768)`
 > migration is destructive: it drops existing chunks and documents (the seed
