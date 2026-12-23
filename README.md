@@ -141,12 +141,25 @@ It exercises every API endpoint through a typed client:
 |------|-------|-------------|
 | Login | `/` | Sign in with email + password; token stored in sessionStorage |
 | Ask / RAG | `/ask` | Upload documents, ask questions, see cited answers or abstention |
-| Inbox | `/inbox` | Review triage items awaiting human action, resolve them |
+| Inbox | `/inbox` | Review triage items awaiting human action, resolve them; send items to triage |
 | Approvals | `/approvals` | Propose side-effecting actions, approve or reject pending ones |
 | Runs | `/runs` | Start orchestrator runs, poll status, view audit trail, inspect dead letters |
-| Agents | `/agents` | Browse agent cards, delegate work via A2A |
+| Agents | `/agents` | Browse agent cards, delegate work via A2A ("Use this card" fills the form) |
 
-All views require authentication (Bearer token from login). The nav shell links every view.
+All views require authentication (Bearer token from login). The nav shell links every view,
+highlights the active one, and shows the signed-in role with a Log out action.
+
+### Screenshots
+
+<!-- Screenshot placeholders — capture with the stack running (Quickstart above).
+     Replace each comment with: ![View](docs/screenshots/<file>.png) -->
+
+- **Login** (`/`): email + password form; signed-in state shows identity, quick links and Log out.
+- **Ask / RAG** (`/ask`): document upload card + question card with cited answers (blockquote excerpts) or the abstention line.
+- **Inbox** (`/inbox`): "Send to triage" form + open items with category badge, confidence and Resolve.
+- **Approvals** (`/approvals`): propose form + pending approvals with status badge and Approve/Reject.
+- **Runs** (`/runs`): start-a-run form, live status badge, audit trail, dead-letters list.
+- **Agents** (`/agents`): agent cards with capabilities and budget + delegation form with result.
 
 ## Three ways to run (AI provider layer, ADR 0004)
 
