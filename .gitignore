@@ -30,4 +30,7 @@ STATUS.md
 # TypeScript incremental build info
 *.tsbuildinfo
 
+# Downloaded model files (models-fetch; ~2.6 GB, sha256-pinned)
+models/
+
 # Vendor reference clones (read-only)

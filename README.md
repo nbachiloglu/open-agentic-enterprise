@@ -158,6 +158,27 @@ The RAG pipeline runs in one of three modes, selected entirely by env (see
   (`EMBEDDING_BASE_URL`/`OPENAI_BASE_URL` pointing at 127.0.0.1:8081/8082).
 - **cloud**: any OpenAI-compatible endpoint (spend-gated, see PROJECT.md).
 
+### Docker mode (one-command demo, cost 0)
+
+```bash
+# 1. Start Postgres + Redis + the model servers (chat :8081, embeddings :8082)
+docker compose --profile models up -d
+
+# 2. Point the app at the local model servers
+cp .env.example .env   # uncomment the docker-mode block (127.0.0.1 URLs)
+
+# 3. Run the API as usual
+pnpm dev
+```
+
+The first `--profile models up -d` downloads ~2.6 GB of pinned model files
+(Qwen3-4B-Instruct-2507 Q4_K_M for chat, bge-base-en-v1.5 f16 for embeddings,
+sha256-verified by the `models-fetch` service) into the git-ignored `./models`
+folder and waits for it; later runs skip the download. The model servers run
+on loopback ports only (127.0.0.1:8081/8082) and cost nothing — no cloud
+provider is involved. `UID`/`GID` in `.env` control who owns the downloaded
+files (defaults to 1000:1000).
+
 Chat and embeddings are independent endpoints: `EMBEDDING_BASE_URL` falls back
 to `OPENAI_BASE_URL`, and `EMBEDDING_API_KEY` falls back to `OPENAI_API_KEY`
 only when the endpoint is the same — a cloud key never reaches another host.
