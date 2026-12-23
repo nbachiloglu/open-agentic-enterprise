@@ -32,8 +32,9 @@ export default function InboxPage() {
     setLoading(true);
     setError('');
     try {
+      // GET /api/inbox returns a bare InboxItem[] (design spec Section 3).
       const data = await api.inboxList();
-      setItems(data.items);
+      setItems(data);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to load inbox');
     } finally {

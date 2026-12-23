@@ -51,6 +51,9 @@ export interface TriageResult {
   inboxId?: string;
 }
 
+/** The triage controller can answer an invalid body with `{ error }` at 201. */
+export type TriageIngestResponse = (TriageResult & { inboxId?: string }) | { error: string };
+
 export interface InboxItem {
   id: string;
   itemId: string;
@@ -63,9 +66,7 @@ export interface InboxItem {
   resolvedBy?: string;
 }
 
-export interface InboxListResponse {
-  items: InboxItem[];
-}
+// GET /api/inbox returns a bare InboxItem[] (controller: Promise<InboxItem[]>).
 
 export interface ApprovalProposeRequest {
   itemId: string;
@@ -85,9 +86,7 @@ export interface ApprovalRequest {
   executedAt?: string;
 }
 
-export interface ApprovalListResponse {
-  approvals: ApprovalRequest[];
-}
+// GET /api/approvals returns a bare ApprovalRequest[] (pending rows only).
 
 export interface RunPlanStep {
   id: string;
@@ -103,8 +102,8 @@ export interface RunBudgets {
   maxTokens?: number;
 }
 
+/** POST /api/runs takes no `id` — the server generates the plan id. */
 export interface RunPlanRequest {
-  id: string;
   name: string;
   steps: RunPlanStep[];
   budgets: RunBudgets;
@@ -115,11 +114,15 @@ export interface RunStartResponse {
   jobId: string;
 }
 
-export interface RunStatus {
+/** GET /api/runs/{runId} returns this shape, or `{ error: 'unknown run' }`. */
+export interface RunStatusView {
   runId: string;
-  status: 'pending' | 'running' | 'completed' | 'failed' | 'parked';
-  steps: Record<string, unknown>[];
+  status: 'pending' | 'running' | 'completed' | 'failed' | 'parked' | (string & {});
+  outputs: Record<string, unknown>;
+  reason?: string;
 }
+
+export type RunStatusResponse = RunStatusView | { error: string };
 
 export interface AuditEvent {
   event: string;
@@ -128,13 +131,7 @@ export interface AuditEvent {
   detail: Record<string, unknown>;
 }
 
-export interface AuditResponse {
-  events: AuditEvent[];
-}
-
-export interface DeadLetterResponse {
-  entries: Record<string, unknown>[];
-}
+// GET /api/runs/{runId}/audit and /api/runs/dead-letters/list return bare arrays.
 
 export interface AgentCard {
   id: string;
@@ -222,6 +219,12 @@ async function request<T>(
     headers,
   });
 
+  if (res.status === 401) {
+    // Expired/invalid session: drop the token so views bounce to the login
+    // prompt (design spec Section 3, AC2).
+    clearToken();
+  }
+
   if (!res.ok) {
     let message = `Request failed (${res.status})`;
     try {
@@ -267,18 +270,18 @@ export const api = {
 
   // Triage
   triageIngest: (body: TriageIngestRequest) =>
-    request<TriageResult>('/triage/items', { method: 'POST', body: JSON.stringify(body) }),
+    request<TriageIngestResponse>('/triage/items', { method: 'POST', body: JSON.stringify(body) }),
 
   // Inbox
   inboxList: () =>
-    request<InboxListResponse>('/inbox'),
+    request<InboxItem[]>('/inbox'),
 
   inboxResolve: (id: string) =>
     request<{ ok: boolean }>(`/inbox/${id}/resolve`, { method: 'POST' }),
 
   // Approvals
   approvalsList: () =>
-    request<ApprovalListResponse>('/approvals'),
+    request<ApprovalRequest[]>('/approvals'),
 
   approvalsPropose: (body: ApprovalProposeRequest) =>
     request<ApprovalRequest>('/approvals', { method: 'POST', body: JSON.stringify(body) }),
@@ -294,13 +297,13 @@ export const api = {
     request<RunStartResponse>('/runs', { method: 'POST', body: JSON.stringify(body) }),
 
   runsStatus: (runId: string) =>
-    request<RunStatus>(`/runs/${runId}`),
+    request<RunStatusResponse>(`/runs/${runId}`),
 
   runsAudit: (runId: string) =>
-    request<AuditResponse>(`/runs/${runId}/audit`),
+    request<AuditEvent[]>(`/runs/${runId}/audit`),
 
   runsDeadLetters: () =>
-    request<DeadLetterResponse>('/runs/dead-letters/list'),
+    request<unknown[]>('/runs/dead-letters/list'),
 
   // A2A
   agentsList: () =>
