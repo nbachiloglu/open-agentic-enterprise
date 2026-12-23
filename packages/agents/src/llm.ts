@@ -44,6 +44,12 @@ export interface OpenAiClientConfig {
   fetchImpl?: FetchLike;
   /** Per-request timeout in ms (every outbound call has one). */
   timeoutMs?: number;
+  /**
+   * Cap on completion tokens sent as `max_tokens` in chat completions
+   * (review finding F3: the run budget's maxTokens reaches the wire).
+   * Omitted from the request when unset or <= 0.
+   */
+  maxTokens?: number;
 }
 
 /** Usage as reported by the server; absent when the server reports none. */
@@ -187,7 +193,14 @@ export class OpenAiClient {
 
   /** POST {baseUrl}/chat/completions. Throws on non-2xx or malformed response. */
   async chat(messages: Array<{ role: string; content: string }>): Promise<CompletionResult> {
-    const body = { model: this.cfg.model, messages };
+    const body = {
+      model: this.cfg.model,
+      messages,
+      // Cap completions when a maxTokens budget is configured (finding F3).
+      ...(this.cfg.maxTokens !== undefined && this.cfg.maxTokens > 0
+        ? { max_tokens: this.cfg.maxTokens }
+        : {}),
+    };
     const json = await this.post('/chat/completions', body);
     const choices = json['choices'];
     if (!Array.isArray(choices) || choices.length === 0) {

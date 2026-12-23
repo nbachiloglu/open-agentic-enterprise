@@ -8,6 +8,7 @@ import {
   Orchestrator,
   makePlan,
   type StepContext,
+  type TokenUsage,
 } from './orchestrator.js';
 
 // ---------------------------------------------------------------------------
@@ -307,6 +308,67 @@ describe('orchestrator: checkpoint resume (AC 2)', () => {
 });
 
 describe('orchestrator: budgets (AC 3)', () => {
+  it('stops a run that exceeds the maxTokens budget', async () => {
+    // Review finding F3: makePlan records a maxTokens budget, but the run
+    // loop never enforced it. Steps report token usage through the run
+    // context's usage accumulator; once the run total exceeds the budget
+    // the run fails, mirroring the maxSteps/maxWallTime exceedance behavior.
+    const h = harness();
+
+    const plan = makePlan({
+      name: 'budget-tokens',
+      steps: Array.from({ length: 4 }, (_, i) => ({
+        id: `s${i}`,
+        name: `step ${i}`,
+        tool: 'burn',
+      })),
+      budgets: { maxTokens: 100 },
+    });
+
+    // Each step burns 40 tokens, reported through the step context's usage
+    // accumulator. After 3 steps the total (120) exceeds the 100 budget,
+    // so the run must fail.
+    const usage: TokenUsage = { tokens: 0 };
+    h.tools.register(
+      makeTool('burn', async () => {
+        usage.tokens += 40;
+        return 'ok';
+      }),
+    );
+
+    const result = await h.orchestrator.run(plan, {
+      runId: plan.id,
+      outputs: {},
+      usage,
+    });
+
+    // Without enforcement the run completes; with it, it must fail.
+    expect(result.status).toBe('failed');
+    expect(result.reason).toContain('budget-exceeded');
+    expect(result.reason).toContain('tokens');
+    const events = await h.audit.list(plan.id);
+    expect(events.map((e) => e.event)).toContain('run.failed');
+  });
+
+  it('completes a run that stays under the maxTokens budget (regression guard)', async () => {
+    const h = harness();
+    h.tools.register(makeTool('talk', async () => 'ok'));
+
+    const plan = makePlan({
+      name: 'under-tokens',
+      steps: Array.from({ length: 3 }, (_, i) => ({
+        id: `s${i}`,
+        name: `step ${i}`,
+        tool: 'talk',
+      })),
+      budgets: { maxTokens: 1000 },
+    });
+
+    const result = await h.orchestrator.run(plan);
+
+    expect(result.status).toBe('completed');
+  });
+
   it('stops a run that exceeds max steps', async () => {
     const h = harness();
     h.tools.register(makeTool('noop', async () => 'ok'));

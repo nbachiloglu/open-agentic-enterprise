@@ -190,6 +190,33 @@ describe('OpenAiClient', () => {
     expect(result.usage?.totalTokens).toBe(42);
   });
 
+  it('chat sends max_tokens in the request body when a cap is configured', async () => {
+    // Review finding F3: the run budget's maxTokens must reach the wire as
+    // max_tokens so a provider caps completions, not just the run loop.
+    const { fetchImpl, calls } = fakeFetch({ chat: { content: 'ok' } });
+    const client = new OpenAiClient({
+      baseUrl: 'http://fake-server/v1',
+      apiKey: 'sk-fake',
+      model: 'test-model',
+      maxTokens: 512,
+      fetchImpl,
+    });
+    await client.chat([{ role: 'user', content: 'q' }]);
+    expect(calls[0]?.body['max_tokens']).toBe(512);
+  });
+
+  it('chat omits max_tokens when no cap is configured', async () => {
+    const { fetchImpl, calls } = fakeFetch({ chat: { content: 'ok' } });
+    const client = new OpenAiClient({
+      baseUrl: 'http://fake-server/v1',
+      apiKey: 'sk-fake',
+      model: 'test-model',
+      fetchImpl,
+    });
+    await client.chat([{ role: 'user', content: 'q' }]);
+    expect(calls[0]?.body).not.toHaveProperty('max_tokens');
+  });
+
   it('chat returns no usage when the server reports none', async () => {
     const { fetchImpl } = fakeFetch({ chat: { content: 'the answer' } });
     const client = new OpenAiClient({

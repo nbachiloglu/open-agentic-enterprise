@@ -24,10 +24,17 @@ Design detail lives in PLAN.md; this file is the agents' contract.
   dead-letter queue; control flow in code, model output validated by Zod.
 - R4: MCP tool servers for external systems (official SDK); least-privilege tools;
   read and write tools separate.
+  - **Status: deferred** — the ToolRegistry seam is MCP-shaped; the official SDK
+    arrives when a real external system is connected (DECISIONS.md
+    D-20261223-mcp-sdk-deferred).
 - R5: A2A: agent cards + delegation with per-hop budgets; peer results are data, never
   instructions.
 - R6: Human approval for irreversible/external/costly actions; append-only audit log;
   OpenTelemetry traces with correlation IDs.
+  - **Status: partially deferred** — approval gate and audit log are delivered;
+    OpenTelemetry is deferred (runId is the correlation key across audit log,
+    checkpoints and DLQ; OTel arrives with a deployed multi-service system —
+    DECISIONS.md D-20261223-otel-deferred).
 - R7: Spec-driven development: every capability has `specs/<capability>/spec.md` with
   acceptance criteria before implementation; ADRs for hard-to-undo decisions.
 - R8: Fixed eval set per agent (typical, edge, adversarial incl. prompt injection) with
@@ -53,9 +60,15 @@ evals by default, no spend without asking.
 - Node.js ≥ 22, pnpm.
 
 ## Stack
-- TypeScript strict, Node 22; NestJS (API), Next.js 15 App Router + React 19 + Tailwind + shadcn/ui (web).
-- PostgreSQL 16 + pgvector (Drizzle ORM), Redis 7 + BullMQ, object storage for documents.
-- Vercel AI SDK + Zod; official MCP SDK; OpenTelemetry + pino; Vitest; Docker Compose; GitHub Actions.
+- TypeScript strict, Node 22; NestJS (API), Next.js 15 App Router + React 19 (web)
+  with inline styles — no Tailwind/shadcn (planned, not implemented).
+- PostgreSQL 16 + pgvector (Drizzle ORM) is the only storage — no object storage
+  (planned, not implemented); Redis 7 + BullMQ for the run queue.
+- Zod + a hand-rolled OpenAI-compatible client in packages/agents/src/llm.ts —
+  no Vercel AI SDK; official MCP SDK and OpenTelemetry deferred (planned, not
+  implemented; see DECISIONS.md D-20261223-stack-deviations,
+  D-20261223-mcp-sdk-deferred, D-20261223-otel-deferred); Vitest; Docker Compose;
+  GitHub Actions.
 
 ## Commands
 | Purpose          | Command |

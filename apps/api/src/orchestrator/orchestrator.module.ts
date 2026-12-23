@@ -44,6 +44,9 @@ const StartRunSchema = z.object({
     .object({
       maxSteps: z.number().int().min(1).max(100).optional(),
       maxWallTimeMs: z.number().int().min(1000).max(600_000).optional(),
+      // Token budget (review finding F3): enforced by the run loop against
+      // usage steps report; 0 (makePlan default) means no cap.
+      maxTokens: z.number().int().min(0).max(1_000_000).optional(),
     })
     .optional(),
 });
@@ -158,6 +161,9 @@ export class OrchestratorController {
                 : {}),
               ...(parsed.data.budgets.maxWallTimeMs !== undefined
                 ? { maxWallTimeMs: parsed.data.budgets.maxWallTimeMs }
+                : {}),
+              ...(parsed.data.budgets.maxTokens !== undefined
+                ? { maxTokens: parsed.data.budgets.maxTokens }
                 : {}),
             },
           }
