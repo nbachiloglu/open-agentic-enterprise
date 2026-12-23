@@ -330,7 +330,11 @@ export class Orchestrator {
     if (!tool) {
       throw new Error(`unknown tool: ${step.tool}`);
     }
-    return async (ctx) => tool.execute(ctx.outputs);
+    // Usage-wiring fix: hand the tool the step context so it can report
+    // token usage into the run accumulator (review finding F3). The context
+    // parameter is optional on ToolDefinition.execute, so existing tools
+    // that declare execute(input) only keep working unchanged.
+    return async (ctx) => tool.execute(ctx.outputs, ctx);
   }
 
   private async fail(cp: Checkpoint, plan: RunPlan, reason: string): Promise<RunResult> {

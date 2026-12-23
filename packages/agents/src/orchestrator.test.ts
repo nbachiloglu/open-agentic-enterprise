@@ -369,6 +369,65 @@ describe('orchestrator: budgets (AC 3)', () => {
     expect(result.status).toBe('completed');
   });
 
+  it('trips the maxTokens budget through real tool wiring (execute receives the step context)', async () => {
+    // Usage-wiring fix: the budget test above reports into a hand-made
+    // accumulator passed to run(); this test proves the REAL wiring — a
+    // registered tool receiving the step context via tool.execute — feeds the
+    // same accumulator, so a live run's budget can trip.
+    const h = harness();
+    let receivedContext = false;
+    h.tools.register(
+      makeTool(
+        'burn',
+        // Second parameter: the step context the orchestrator hands to tools.
+        async (_input: unknown, ctx?: StepContext) => {
+          if (ctx !== undefined) {
+            receivedContext = true;
+            ctx.usage.tokens += 40;
+          }
+          return 'ok';
+        },
+      ),
+    );
+
+    const plan = makePlan({
+      name: 'budget-wired',
+      steps: Array.from({ length: 4 }, (_, i) => ({
+        id: `s${i}`,
+        name: `step ${i}`,
+        tool: 'burn',
+      })),
+      budgets: { maxTokens: 100 },
+    });
+
+    const result = await h.orchestrator.run(plan);
+
+    // The tool must have been handed the step context...
+    expect(receivedContext).toBe(true);
+    // ...and its reported usage must trip the budget (4 steps x 40 > 100).
+    expect(result.status).toBe('failed');
+    expect(result.reason).toContain('budget-exceeded');
+    expect(result.reason).toContain('tokens');
+  });
+
+  it('keeps single-parameter tools compatible: execute(input) still works unchanged', async () => {
+    // Backward compatibility: existing registrations in apps/api (triage,
+    // approval, a2a) declare execute(input) only; they must keep working.
+    const h = harness();
+    h.tools.register(makeTool('legacy', async (input: unknown) => `echo:${JSON.stringify(input ?? null)}`));
+
+    const plan = makePlan({
+      name: 'legacy-tool',
+      steps: [{ id: 's1', name: 'legacy', tool: 'legacy' }],
+    });
+
+    const result = await h.orchestrator.run(plan);
+
+    expect(result.status).toBe('completed');
+    // The tool received the step's outputs ({}) as its only argument.
+    expect(result.outputs['s1']).toBe('echo:{}');
+  });
+
   it('stops a run that exceeds max steps', async () => {
     const h = harness();
     h.tools.register(makeTool('noop', async () => 'ok'));
