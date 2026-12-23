@@ -115,10 +115,17 @@ need explicit user permission in conversation (3a is exactly that ask).
 
 ---
 
-## Step 4 — Real LLM integration (least recommended for now; GATED)
+## Step 4 — Real LLM integration (DONE for the self-hosted path; cloud still GATED)
 
-**Why last:** it spends money (gate: any spend needs approval), needs an API
-key, and the current deterministic hash embedder + lexical answers are a
+**Status:** the dockerized-models plan ([plans/dockerized-models.md](dockerized-models.md))
+landed the provider seam, three-mode config (local/docker/cloud), 768-dim schema,
+profile-gated model servers with pinned sha256-verified GGUFs, per-embedder
+retrieval thresholds (eval-derived: hash 0.35, bge 0.45, recall@5 = 1.0), and the
+README "Three ways to run" section. The remaining gated piece is cloud-provider
+integration (spend approval required).
+
+**Why last (cloud part):** it spends money (gate: any spend needs approval), needs
+an API key, and the current deterministic hash embedder + lexical answers are a
 *deliberate, documented* design (ADR 0003) that keeps tests deterministic and
 cost at zero. Do it only when a real model demo is the goal.
 

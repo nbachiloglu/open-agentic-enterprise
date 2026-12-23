@@ -458,6 +458,7 @@ describe('three-mode provider layer (ADR 0004)', () => {
     const wrongSize: EmbeddingProvider = {
       name: 'openai:wrong-model',
       dimensions: 256,
+      minScore: 0.45,
       embed: async () => [new Array<number>(256).fill(0.1)],
     };
     const err = await probeEmbedder(wrongSize).catch((e: unknown) => e);

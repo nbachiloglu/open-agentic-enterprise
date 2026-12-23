@@ -16,6 +16,13 @@ export const EMBEDDING_DIMENSIONS = 768;
 export interface EmbeddingProvider {
   readonly name: string;
   readonly dimensions: number;
+  /**
+   * Retrieval threshold: the minimum cosine score for a chunk to count as
+   * evidence (ADR 0004). An embedder PROPERTY, not env: hash and real-model
+   * score ranges differ, so one shared threshold would break the other mode.
+   * Values are eval-derived (packages/agents/src/rag.eval.test.ts, plan 3e).
+   */
+  readonly minScore: number;
   embed(texts: string[]): Promise<number[][]>;
 }
 
@@ -29,6 +36,12 @@ export interface EmbeddingProvider {
 export class LocalHashEmbeddingProvider implements EmbeddingProvider {
   readonly name = 'local-hash';
   readonly dimensions: number;
+  /**
+   * 0.35 keeps the Phase 1 abstain behavior at 768 dims (plan 3e, AC2): the
+   * hash embedder is lexical, so unrelated questions still share some n-gram
+   * overlap; this threshold was tuned so irrelevant questions abstain.
+   */
+  readonly minScore = 0.35;
 
   constructor(dimensions = EMBEDDING_DIMENSIONS) {
     this.dimensions = dimensions;
