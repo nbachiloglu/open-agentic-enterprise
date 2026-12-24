@@ -4,12 +4,20 @@ import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { api, isAuthenticated, clearToken } from '@/lib/api';
+import { tokens } from '@/lib/theme';
 
 const linkStyle: React.CSSProperties = {
   textDecoration: 'none',
-  color: '#334155',
-  fontWeight: 500,
-  fontSize: 14,
+  color: tokens.text.primary,
+  fontWeight: tokens.font.weight.medium,
+  fontSize: tokens.font.size.base,
+};
+
+const activeLinkStyle: React.CSSProperties = {
+  ...linkStyle,
+  fontWeight: tokens.font.weight.bold,
+  textDecoration: 'underline',
+  textUnderlineOffset: 4,
 };
 
 const VIEWS = [
@@ -54,25 +62,36 @@ export function AuthNav() {
         <Link
           key={v.href}
           href={v.href}
-          style={
-            pathname === v.href
-              ? { ...linkStyle, fontWeight: 700, textDecoration: 'underline' }
-              : linkStyle
-          }
+          className="relay-focusable"
+          style={pathname === v.href ? activeLinkStyle : linkStyle}
         >
           {v.label}
         </Link>
       ))}
-      <span style={{ marginLeft: 'auto', display: 'flex', alignItems: 'center', gap: 12 }}>
+      <span
+        style={{
+          marginLeft: 'auto',
+          display: 'flex',
+          alignItems: 'center',
+          gap: tokens.spacing.md,
+        }}
+      >
         {signedIn === null ? null : signedIn ? (
           <>
-            <span style={{ fontSize: 13, color: '#475569' }}>{role}</span>
-            <button type="button" onClick={handleLogout} style={{ fontSize: 13 }}>
+            <span style={{ fontSize: tokens.font.size.sm, color: tokens.text.secondary }}>
+              {role}
+            </span>
+            <button
+              type="button"
+              onClick={handleLogout}
+              className="relay-btn-secondary"
+              style={{ fontSize: tokens.font.size.sm }}
+            >
               Log out
             </button>
           </>
         ) : (
-          <Link href="/" style={linkStyle}>
+          <Link href="/" className="relay-focusable" style={linkStyle}>
             Login
           </Link>
         )}

@@ -7,22 +7,36 @@ import {
   type RunStatusView,
   type AuditEvent,
 } from '@/lib/api';
+import { tokens, components } from '@/lib/theme';
 
-const card: React.CSSProperties = {
-  background: 'white',
-  border: '1px solid #e2e8f0',
-  borderRadius: 8,
-  padding: 16,
-  marginBottom: 16,
+const mainStyle: React.CSSProperties = {
+  maxWidth: 720,
+  margin: '0 auto',
+  padding: tokens.spacing.xl,
 };
 
-const statusColors: Record<string, string> = {
-  pending: '#f59e0b',
-  running: '#3b82f6',
-  completed: '#10b981',
-  failed: '#ef4444',
-  parked: '#6b7280',
+const labelStyle: React.CSSProperties = {
+  display: 'block',
+  marginBottom: tokens.spacing.xs,
+  fontSize: tokens.font.size.sm,
+  fontWeight: tokens.font.weight.medium,
+  color: tokens.text.secondary,
 };
+
+const preStyle: React.CSSProperties = {
+  fontSize: tokens.font.size.sm,
+  background: tokens.surface.background,
+  padding: tokens.spacing.sm,
+  borderRadius: tokens.radius.sm,
+  overflow: 'auto',
+  fontFamily: tokens.font.family.mono,
+};
+
+/** Status badge style from the shared semantic status map (tokens.status). */
+function statusBadgeStyle(status: string): React.CSSProperties {
+  const s = tokens.status[status as keyof typeof tokens.status] ?? tokens.status.parked;
+  return { ...components.badge, background: s.bg, color: s.text };
+}
 
 export default function RunsPage() {
   const [authed, setAuthed] = useState<boolean | null>(null);
@@ -153,82 +167,98 @@ export default function RunsPage() {
   }
 
   if (authed === null) {
-    return <main style={{ maxWidth: 720, margin: '0 auto', padding: 24 }}>Loading…</main>;
+    return (
+      <main style={{ ...mainStyle, color: tokens.text.secondary }}>Loading…</main>
+    );
   }
 
   if (!authed) {
     return (
-      <main style={{ maxWidth: 720, margin: '0 auto', padding: 24 }}>
-        <p>Please <a href="/">log in</a> first.</p>
+      <main style={mainStyle}>
+        <p>
+          Please <a href="/">log in</a> first.
+        </p>
       </main>
     );
   }
 
   return (
-    <main style={{ maxWidth: 720, margin: '0 auto', padding: 24 }}>
-      <h1>Runs</h1>
-      <p>Start orchestrator runs, monitor status, view audit trails, and inspect dead letters.</p>
+    <main style={mainStyle}>
+      <h1 style={{ marginTop: 0 }}>Runs</h1>
+      <p style={{ color: tokens.text.secondary }}>
+        Start orchestrator runs, monitor status, view audit trails, and inspect dead letters.
+      </p>
 
-      <section style={card}>
-        <h2>Start a run</h2>
-        <form onSubmit={handleStartRun} style={{ display: 'flex', gap: 8 }}>
+      <section style={components.card}>
+        <h2 style={{ marginTop: 0 }}>Start a run</h2>
+        <form onSubmit={handleStartRun} style={{ display: 'flex', gap: tokens.spacing.sm }}>
           <input
             value={runName}
             onChange={(e) => setRunName(e.target.value)}
             placeholder="Run name"
-            style={{ flex: 1 }}
+            className="relay-input"
+            style={{ ...components.input, flex: 1 }}
             required
           />
-          <button type="submit" disabled={startLoading}>
+          <button
+            type="submit"
+            disabled={startLoading}
+            className="relay-btn"
+            style={components.button.primary}
+          >
             {startLoading ? 'Starting…' : 'Start'}
           </button>
         </form>
       </section>
 
       {activeRunId && runStatus && (
-        <section style={card}>
-          <h2>Run: {activeRunId}</h2>
+        <section style={components.card}>
+          <h2 style={{ marginTop: 0 }}>
+            Run:{' '}
+            <code style={{ fontFamily: tokens.font.family.mono, fontSize: tokens.font.size.lg }}>
+              {activeRunId}
+            </code>
+          </h2>
           <p>
-            Status:{' '}
-            <span
-              style={{
-                display: 'inline-block',
-                padding: '2px 8px',
-                borderRadius: 4,
-                fontSize: 12,
-                fontWeight: 600,
-                color: 'white',
-                background: statusColors[runStatus.status] ?? '#6b7280',
-              }}
-            >
-              {runStatus.status}
-            </span>
+            Status: <span style={statusBadgeStyle(runStatus.status)}>{runStatus.status}</span>
           </p>
           {runStatus.reason && (
-            <p style={{ fontSize: 13, color: '#475569' }}>Reason: {runStatus.reason}</p>
+            <p style={{ fontSize: tokens.font.size.sm, color: tokens.text.secondary }}>
+              Reason: {runStatus.reason}
+            </p>
           )}
           {Object.keys(runStatus.outputs ?? {}).length > 0 && (
             <div>
               <h3>Outputs</h3>
-              <pre style={{ fontSize: 12, background: '#f8fafc', padding: 8, borderRadius: 4, overflow: 'auto' }}>
-                {JSON.stringify(runStatus.outputs ?? {}, null, 2)}
-              </pre>
+              <pre style={preStyle}>{JSON.stringify(runStatus.outputs ?? {}, null, 2)}</pre>
             </div>
           )}
         </section>
       )}
 
       {auditEvents.length > 0 && (
-        <section style={card}>
-          <h2>Audit trail</h2>
+        <section style={components.card}>
+          <h2 style={{ marginTop: 0 }}>Audit trail</h2>
           {auditEvents.map((evt, i) => (
-            <div key={i} style={{ borderBottom: '1px solid #e2e8f0', padding: '8px 0' }}>
-              <strong>{evt.event}</strong>{' '}
-              <span style={{ fontSize: 12, color: '#64748b' }}>
+            <div
+              key={i}
+              style={{ borderBottom: `1px solid ${tokens.border.default}`, padding: `${tokens.spacing.sm}px 0` }}
+            >
+              <strong style={{ fontFamily: tokens.font.family.mono, fontSize: tokens.font.size.sm }}>
+                {evt.event}
+              </strong>{' '}
+              <span style={{ fontSize: tokens.font.size.sm, color: tokens.text.secondary }}>
                 {new Date(evt.at).toLocaleString()}
               </span>
               {Object.keys(evt.detail).length > 0 && (
-                <pre style={{ fontSize: 11, background: '#f8fafc', padding: 4, borderRadius: 4, marginTop: 4 }}>
+                <pre
+                  style={{
+                    ...preStyle,
+                    fontSize: tokens.font.size.xs,
+                    padding: tokens.spacing.xs,
+                    marginTop: tokens.spacing.xs,
+                  }}
+                >
                   {JSON.stringify(evt.detail, null, 2)}
                 </pre>
               )}
@@ -237,22 +267,34 @@ export default function RunsPage() {
         </section>
       )}
 
-      <section style={card}>
-        <h2>Dead letters</h2>
-        <button type="button" onClick={handleLoadDeadLetters} disabled={dlLoading}>
+      <section style={components.card}>
+        <h2 style={{ marginTop: 0 }}>Dead letters</h2>
+        <button
+          type="button"
+          onClick={handleLoadDeadLetters}
+          disabled={dlLoading}
+          className="relay-btn-secondary"
+          style={components.button.secondary}
+        >
           {dlLoading ? 'Loading…' : 'Load dead letters'}
         </button>
         {!dlLoading && deadLetters.length === 0 && !error && (
-          <p style={{ color: '#64748b', marginTop: 8 }}>No dead letters (or not yet loaded).</p>
+          <p style={{ color: tokens.text.secondary, marginTop: tokens.spacing.sm }}>
+            No dead letters (or not yet loaded).
+          </p>
         )}
         {deadLetters.length > 0 && (
-          <pre style={{ fontSize: 12, background: '#f8fafc', padding: 8, borderRadius: 4, overflow: 'auto', marginTop: 8 }}>
+          <pre style={{ ...preStyle, marginTop: tokens.spacing.sm }}>
             {JSON.stringify(deadLetters, null, 2)}
           </pre>
         )}
       </section>
 
-      {error && <p style={{ color: 'red' }}>{error}</p>}
+      {error && (
+        <p style={{ color: tokens.status.failed.text, fontSize: tokens.font.size.sm }}>
+          {error}
+        </p>
+      )}
     </main>
   );
 }

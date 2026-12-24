@@ -2,13 +2,36 @@
 
 import { useState, useEffect, useCallback, type FormEvent } from 'react';
 import { api, isAuthenticated, type AgentCard, type DelegationResult } from '@/lib/api';
+import { tokens, components } from '@/lib/theme';
 
-const card: React.CSSProperties = {
-  background: 'white',
-  border: '1px solid #e2e8f0',
-  borderRadius: 8,
-  padding: 16,
-  marginBottom: 16,
+const mainStyle: React.CSSProperties = {
+  maxWidth: 720,
+  margin: '0 auto',
+  padding: tokens.spacing.xl,
+};
+
+const labelStyle: React.CSSProperties = {
+  display: 'block',
+  marginBottom: tokens.spacing.xs,
+  fontSize: tokens.font.size.sm,
+  fontWeight: tokens.font.weight.medium,
+  color: tokens.text.secondary,
+};
+
+const capabilityBadgeStyle: React.CSSProperties = {
+  ...components.badge,
+  background: tokens.accent.light,
+  color: tokens.accent.primary,
+  marginRight: tokens.spacing.xs,
+};
+
+const preStyle: React.CSSProperties = {
+  fontSize: tokens.font.size.sm,
+  background: tokens.surface.background,
+  padding: tokens.spacing.sm,
+  borderRadius: tokens.radius.sm,
+  overflow: 'auto',
+  fontFamily: tokens.font.family.mono,
 };
 
 export default function AgentsPage() {
@@ -99,71 +122,80 @@ export default function AgentsPage() {
   }
 
   if (authed === null) {
-    return <main style={{ maxWidth: 720, margin: '0 auto', padding: 24 }}>Loading…</main>;
+    return (
+      <main style={{ ...mainStyle, color: tokens.text.secondary }}>Loading…</main>
+    );
   }
 
   if (!authed) {
     return (
-      <main style={{ maxWidth: 720, margin: '0 auto', padding: 24 }}>
-        <p>Please <a href="/">log in</a> first.</p>
+      <main style={mainStyle}>
+        <p>
+          Please <a href="/">log in</a> first.
+        </p>
       </main>
     );
   }
 
   return (
-    <main style={{ maxWidth: 720, margin: '0 auto', padding: 24 }}>
-      <h1>Agents</h1>
-      <p>Registered agent cards and A2A delegation.</p>
+    <main style={mainStyle}>
+      <h1 style={{ marginTop: 0 }}>Agents</h1>
+      <p style={{ color: tokens.text.secondary }}>Registered agent cards and A2A delegation.</p>
 
       <h2>Agent cards</h2>
-      {loading && <p>Loading…</p>}
-      {error && <p style={{ color: 'red' }}>{error}</p>}
+      {loading && <p style={{ color: tokens.text.secondary }}>Loading…</p>}
+      {error && (
+        <p style={{ color: tokens.status.failed.text, fontSize: tokens.font.size.sm }}>
+          {error}
+        </p>
+      )}
 
       {!loading && agents.length === 0 && !error && (
-        <p style={{ color: '#64748b' }}>No agents registered.</p>
+        <p style={{ color: tokens.text.secondary }}>No agents registered.</p>
       )}
 
       {agents.map((agent) => (
-        <section key={agent.id} style={card}>
-          <h3 style={{ margin: '0 0 8px' }}>{agent.name}</h3>
-          <p style={{ fontSize: 13, color: '#475569', margin: '0 0 4px' }}>
-            v{agent.version} · ID: <code>{agent.id}</code>
+        <section key={agent.id} style={components.card}>
+          <h3 style={{ margin: `0 0 ${tokens.spacing.sm}px` }}>{agent.name}</h3>
+          <p
+            style={{
+              fontSize: tokens.font.size.sm,
+              color: tokens.text.secondary,
+              margin: `0 0 ${tokens.spacing.xs}px`,
+            }}
+          >
+            v{agent.version} · ID:{' '}
+            <code style={{ fontFamily: tokens.font.family.mono }}>{agent.id}</code>
           </p>
           {agent.capabilities.length > 0 && (
-            <p style={{ fontSize: 13, margin: '0 0 4px' }}>
+            <p style={{ fontSize: tokens.font.size.sm, margin: `0 0 ${tokens.spacing.xs}px` }}>
               Capabilities:{' '}
               {agent.capabilities.map((c) => (
-                <span
-                  key={c}
-                  style={{
-                    display: 'inline-block',
-                    padding: '2px 6px',
-                    borderRadius: 4,
-                    fontSize: 11,
-                    background: '#e0f2fe',
-                    color: '#0369a1',
-                    marginRight: 4,
-                  }}
-                >
+                <span key={c} style={capabilityBadgeStyle}>
                   {c}
                 </span>
               ))}
             </p>
           )}
-          <p style={{ fontSize: 12, color: '#94a3b8', margin: 0 }}>
+          <p style={{ fontSize: tokens.font.size.sm, color: tokens.text.tertiary, margin: 0 }}>
             Budget: max {agent.maxBudget.maxSteps} steps, {agent.maxBudget.maxWallTimeMs}ms
           </p>
-          <button type="button" onClick={() => fillFromCard(agent)} style={{ marginTop: 8 }}>
+          <button
+            type="button"
+            onClick={() => fillFromCard(agent)}
+            className="relay-btn-secondary"
+            style={{ ...components.button.secondary, marginTop: tokens.spacing.sm }}
+          >
             Use this card
           </button>
         </section>
       ))}
 
-      <section style={card}>
-        <h2>Delegate work</h2>
+      <section style={components.card}>
+        <h2 style={{ marginTop: 0 }}>Delegate work</h2>
         <form onSubmit={handleDelegate}>
-          <div style={{ marginBottom: 8 }}>
-            <label htmlFor="from-agent" style={{ display: 'block', marginBottom: 4 }}>
+          <div style={{ marginBottom: tokens.spacing.sm }}>
+            <label htmlFor="from-agent" style={labelStyle}>
               From agent ID
             </label>
             <input
@@ -171,12 +203,13 @@ export default function AgentsPage() {
               value={fromAgentId}
               onChange={(e) => setFromAgentId(e.target.value)}
               placeholder="Source agent UUID"
-              style={{ width: '100%', boxSizing: 'border-box' }}
+              className="relay-input"
+              style={components.input}
               required
             />
           </div>
-          <div style={{ marginBottom: 8 }}>
-            <label htmlFor="to-agent" style={{ display: 'block', marginBottom: 4 }}>
+          <div style={{ marginBottom: tokens.spacing.sm }}>
+            <label htmlFor="to-agent" style={labelStyle}>
               To agent ID
             </label>
             <input
@@ -184,12 +217,13 @@ export default function AgentsPage() {
               value={toAgentId}
               onChange={(e) => setToAgentId(e.target.value)}
               placeholder="Target agent UUID"
-              style={{ width: '100%', boxSizing: 'border-box' }}
+              className="relay-input"
+              style={components.input}
               required
             />
           </div>
-          <div style={{ marginBottom: 8 }}>
-            <label htmlFor="capability" style={{ display: 'block', marginBottom: 4 }}>
+          <div style={{ marginBottom: tokens.spacing.sm }}>
+            <label htmlFor="capability" style={labelStyle}>
               Capability
             </label>
             <input
@@ -197,12 +231,13 @@ export default function AgentsPage() {
               value={capability}
               onChange={(e) => setCapability(e.target.value)}
               placeholder="e.g. expense.report"
-              style={{ width: '100%', boxSizing: 'border-box' }}
+              className="relay-input"
+              style={components.input}
               required
             />
           </div>
-          <div style={{ marginBottom: 8 }}>
-            <label htmlFor="deleg-input" style={{ display: 'block', marginBottom: 4 }}>
+          <div style={{ marginBottom: tokens.spacing.sm }}>
+            <label htmlFor="deleg-input" style={labelStyle}>
               Input (JSON)
             </label>
             <textarea
@@ -210,13 +245,14 @@ export default function AgentsPage() {
               value={delegInput}
               onChange={(e) => setDelegInput(e.target.value)}
               rows={3}
-              style={{ width: '100%', boxSizing: 'border-box', fontFamily: 'monospace' }}
+              className="relay-textarea"
+              style={{ ...components.input, fontFamily: tokens.font.family.mono, resize: 'vertical' }}
               required
             />
           </div>
-          <div style={{ display: 'flex', gap: 8, marginBottom: 8 }}>
+          <div style={{ display: 'flex', gap: tokens.spacing.sm, marginBottom: tokens.spacing.sm }}>
             <div style={{ flex: 1 }}>
-              <label htmlFor="max-steps" style={{ display: 'block', marginBottom: 4 }}>
+              <label htmlFor="max-steps" style={labelStyle}>
                 Max steps
               </label>
               <input
@@ -226,12 +262,13 @@ export default function AgentsPage() {
                 onChange={(e) => setMaxSteps(e.target.value)}
                 min={1}
                 max={100}
-                style={{ width: '100%', boxSizing: 'border-box' }}
+                className="relay-input"
+                style={components.input}
                 required
               />
             </div>
             <div style={{ flex: 1 }}>
-              <label htmlFor="max-time" style={{ display: 'block', marginBottom: 4 }}>
+              <label htmlFor="max-time" style={labelStyle}>
                 Max wall time (ms)
               </label>
               <input
@@ -241,30 +278,43 @@ export default function AgentsPage() {
                 onChange={(e) => setMaxWallTimeMs(e.target.value)}
                 min={1}
                 max={600000}
-                style={{ width: '100%', boxSizing: 'border-box' }}
+                className="relay-input"
+                style={components.input}
                 required
               />
             </div>
           </div>
-          <button type="submit" disabled={delegLoading}>
+          <button
+            type="submit"
+            disabled={delegLoading}
+            className="relay-btn"
+            style={components.button.primary}
+          >
             {delegLoading ? 'Delegating…' : 'Delegate'}
           </button>
         </form>
 
         {delegResult && (
-          <div style={{ marginTop: 12 }}>
+          <div style={{ marginTop: tokens.spacing.md }}>
             <p>
               Result:{' '}
-              <span style={{ color: delegResult.ok ? 'green' : 'red', fontWeight: 600 }}>
+              <span
+                style={{
+                  color: delegResult.ok
+                    ? tokens.status.completed.text
+                    : tokens.status.failed.text,
+                  fontWeight: tokens.font.weight.semibold,
+                }}
+              >
                 {delegResult.ok ? 'OK' : 'Failed'}
               </span>
             </p>
-            {delegResult.reason && <p style={{ color: '#dc2626' }}>{delegResult.reason}</p>}
-            {delegResult.data !== undefined && (
-              <pre style={{ fontSize: 12, background: '#f8fafc', padding: 8, borderRadius: 4, overflow: 'auto' }}>
-                {JSON.stringify(delegResult.data, null, 2)}
-              </pre>
+            {delegResult.reason && (
+              <p style={{ color: tokens.status.failed.text, fontSize: tokens.font.size.sm }}>
+                {delegResult.reason}
+              </p>
             )}
+            {delegResult.data !== undefined && <pre style={preStyle}>{JSON.stringify(delegResult.data, null, 2)}</pre>}
           </div>
         )}
       </section>

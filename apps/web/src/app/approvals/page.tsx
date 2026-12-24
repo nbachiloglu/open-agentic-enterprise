@@ -2,21 +2,27 @@
 
 import { useState, useEffect, useCallback, type FormEvent } from 'react';
 import { api, isAuthenticated, type ApprovalRequest } from '@/lib/api';
+import { tokens, components } from '@/lib/theme';
 
-const card: React.CSSProperties = {
-  background: 'white',
-  border: '1px solid #e2e8f0',
-  borderRadius: 8,
-  padding: 16,
-  marginBottom: 16,
+const mainStyle: React.CSSProperties = {
+  maxWidth: 720,
+  margin: '0 auto',
+  padding: tokens.spacing.xl,
 };
 
-const statusColors: Record<string, { bg: string; color: string }> = {
-  pending: { bg: '#fef3c7', color: '#92400e' },
-  approved: { bg: '#d1fae5', color: '#065f46' },
-  rejected: { bg: '#fee2e2', color: '#991b1b' },
-  expired: { bg: '#e2e8f0', color: '#475569' },
+const labelStyle: React.CSSProperties = {
+  display: 'block',
+  marginBottom: tokens.spacing.xs,
+  fontSize: tokens.font.size.sm,
+  fontWeight: tokens.font.weight.medium,
+  color: tokens.text.secondary,
 };
+
+/** Status badge style from the shared semantic status map (tokens.status). */
+function statusBadgeStyle(status: string): React.CSSProperties {
+  const s = tokens.status[status as keyof typeof tokens.status] ?? tokens.status.pending;
+  return { ...components.badge, background: s.bg, color: s.text };
+}
 
 export default function ApprovalsPage() {
   const [authed, setAuthed] = useState<boolean | null>(null);
@@ -106,27 +112,33 @@ export default function ApprovalsPage() {
   }
 
   if (authed === null) {
-    return <main style={{ maxWidth: 720, margin: '0 auto', padding: 24 }}>Loading…</main>;
+    return (
+      <main style={{ ...mainStyle, color: tokens.text.secondary }}>Loading…</main>
+    );
   }
 
   if (!authed) {
     return (
-      <main style={{ maxWidth: 720, margin: '0 auto', padding: 24 }}>
-        <p>Please <a href="/">log in</a> first.</p>
+      <main style={mainStyle}>
+        <p>
+          Please <a href="/">log in</a> first.
+        </p>
       </main>
     );
   }
 
   return (
-    <main style={{ maxWidth: 720, margin: '0 auto', padding: 24 }}>
-      <h1>Approvals</h1>
-      <p>Side-effecting actions that require human approval before execution.</p>
+    <main style={mainStyle}>
+      <h1 style={{ marginTop: 0 }}>Approvals</h1>
+      <p style={{ color: tokens.text.secondary }}>
+        Side-effecting actions that require human approval before execution.
+      </p>
 
-      <section style={card}>
-        <h2>Propose an action</h2>
+      <section style={components.card}>
+        <h2 style={{ marginTop: 0 }}>Propose an action</h2>
         <form onSubmit={handlePropose}>
-          <div style={{ marginBottom: 8 }}>
-            <label htmlFor="item-id" style={{ display: 'block', marginBottom: 4 }}>
+          <div style={{ marginBottom: tokens.spacing.sm }}>
+            <label htmlFor="item-id" style={labelStyle}>
               Item ID (UUID)
             </label>
             <input
@@ -134,12 +146,13 @@ export default function ApprovalsPage() {
               value={itemId}
               onChange={(e) => setItemId(e.target.value)}
               placeholder="e.g. 550e8400-..."
-              style={{ width: '100%', boxSizing: 'border-box' }}
+              className="relay-input"
+              style={components.input}
               required
             />
           </div>
-          <div style={{ marginBottom: 8 }}>
-            <label htmlFor="tool-name" style={{ display: 'block', marginBottom: 4 }}>
+          <div style={{ marginBottom: tokens.spacing.sm }}>
+            <label htmlFor="tool-name" style={labelStyle}>
               Tool name
             </label>
             <input
@@ -147,12 +160,13 @@ export default function ApprovalsPage() {
               value={toolName}
               onChange={(e) => setToolName(e.target.value)}
               placeholder="e.g. ticket.update"
-              style={{ width: '100%', boxSizing: 'border-box' }}
+              className="relay-input"
+              style={components.input}
               required
             />
           </div>
-          <div style={{ marginBottom: 8 }}>
-            <label htmlFor="input-json" style={{ display: 'block', marginBottom: 4 }}>
+          <div style={{ marginBottom: tokens.spacing.sm }}>
+            <label htmlFor="input-json" style={labelStyle}>
               Input (JSON)
             </label>
             <textarea
@@ -160,78 +174,89 @@ export default function ApprovalsPage() {
               value={inputJson}
               onChange={(e) => setInputJson(e.target.value)}
               rows={3}
-              style={{ width: '100%', boxSizing: 'border-box', fontFamily: 'monospace' }}
+              className="relay-textarea"
+              style={{ ...components.input, fontFamily: tokens.font.family.mono, resize: 'vertical' }}
               required
             />
           </div>
-          <button type="submit" disabled={proposeLoading}>
+          <button
+            type="submit"
+            disabled={proposeLoading}
+            className="relay-btn"
+            style={components.button.primary}
+          >
             {proposeLoading ? 'Proposing…' : 'Propose'}
           </button>
         </form>
       </section>
 
       <h2>Pending approvals</h2>
-      {loading && <p>Loading…</p>}
-      {error && <p style={{ color: 'red' }}>{error}</p>}
-
-      {!loading && approvals.length === 0 && !error && (
-        <p style={{ color: '#64748b' }}>No approvals to review.</p>
+      {loading && <p style={{ color: tokens.text.secondary }}>Loading…</p>}
+      {error && (
+        <p style={{ color: tokens.status.failed.text, fontSize: tokens.font.size.sm }}>
+          {error}
+        </p>
       )}
 
-      {approvals.map((approval) => {
-        const sc = statusColors[approval.status] ?? statusColors.pending!;
-        return (
-          <section key={approval.id} style={card}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
-              <div>
-                <span
-                  style={{
-                    display: 'inline-block',
-                    padding: '2px 8px',
-                    borderRadius: 4,
-                    fontSize: 12,
-                    fontWeight: 600,
-                    background: sc.bg,
-                    color: sc.color,
-                  }}
-                >
-                  {approval.status}
-                </span>
-                <span style={{ marginLeft: 8, fontWeight: 500 }}>{approval.toolName}</span>
-              </div>
-              {approval.status === 'pending' && (
-                <div style={{ display: 'flex', gap: 8 }}>
-                  <button
-                    type="button"
-                    onClick={() => handleApprove(approval.id)}
-                    disabled={actionLoading === approval.id}
-                  >
-                    Approve
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => handleReject(approval.id)}
-                    disabled={actionLoading === approval.id}
-                  >
-                    Reject
-                  </button>
-                </div>
-              )}
+      {!loading && approvals.length === 0 && !error && (
+        <p style={{ color: tokens.text.secondary }}>No approvals to review.</p>
+      )}
+
+      {approvals.map((approval) => (
+        <section key={approval.id} style={components.card}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
+            <div>
+              <span style={statusBadgeStyle(approval.status)}>{approval.status}</span>
+              <span style={{ marginLeft: tokens.spacing.sm, fontWeight: tokens.font.weight.medium }}>
+                {approval.toolName}
+              </span>
             </div>
-            <p style={{ marginTop: 8, fontSize: 13, color: '#475569' }}>
-              Item: <code>{approval.itemId}</code>
-            </p>
-            <pre style={{ fontSize: 12, background: '#f8fafc', padding: 8, borderRadius: 4, overflow: 'auto' }}>
-              {JSON.stringify(approval.input, null, 2)}
-            </pre>
-            <p style={{ fontSize: 12, color: '#94a3b8' }}>
-              Created: {new Date(approval.createdAt).toLocaleString()}
-              {approval.decidedBy && ` · Decided by: ${approval.decidedBy}`}
-              {approval.executedAt && ` · Executed: ${new Date(approval.executedAt).toLocaleString()}`}
-            </p>
-          </section>
-        );
-      })}
+            {approval.status === 'pending' && (
+              <div style={{ display: 'flex', gap: tokens.spacing.sm }}>
+                <button
+                  type="button"
+                  onClick={() => handleApprove(approval.id)}
+                  disabled={actionLoading === approval.id}
+                  className="relay-btn"
+                  style={components.button.primary}
+                >
+                  Approve
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleReject(approval.id)}
+                  disabled={actionLoading === approval.id}
+                  className="relay-btn-secondary"
+                  style={components.button.secondary}
+                >
+                  Reject
+                </button>
+              </div>
+            )}
+          </div>
+          <p style={{ marginTop: tokens.spacing.sm, fontSize: tokens.font.size.sm, color: tokens.text.secondary }}>
+            Item:{' '}
+            <code style={{ fontFamily: tokens.font.family.mono }}>{approval.itemId}</code>
+          </p>
+          <pre
+            style={{
+              fontSize: tokens.font.size.sm,
+              background: tokens.surface.background,
+              padding: tokens.spacing.sm,
+              borderRadius: tokens.radius.sm,
+              overflow: 'auto',
+              fontFamily: tokens.font.family.mono,
+            }}
+          >
+            {JSON.stringify(approval.input, null, 2)}
+          </pre>
+          <p style={{ fontSize: tokens.font.size.sm, color: tokens.text.tertiary }}>
+            Created: {new Date(approval.createdAt).toLocaleString()}
+            {approval.decidedBy && ` · Decided by: ${approval.decidedBy}`}
+            {approval.executedAt && ` · Executed: ${new Date(approval.executedAt).toLocaleString()}`}
+          </p>
+        </section>
+      ))}
     </main>
   );
 }

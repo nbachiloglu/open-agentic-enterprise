@@ -59,7 +59,7 @@ flowchart TB
 
 - **Language:** TypeScript end-to-end (strict mode)
 - **API:** NestJS (REST + WebSocket), OpenAPI contract
-- **Frontend:** Next.js 15 (App Router, React 19) with inline styles — Tailwind/shadcn planned, not implemented
+- **Frontend:** Next.js 15 (App Router, React 19) with inline styles from a hand-rolled design token module (`apps/web/src/lib/theme.ts`) — Tailwind/shadcn planned, not implemented
 - **Agents:** custom orchestrator (no framework lock-in) with A2A agent cards, MCP-shaped tool registry (official MCP SDK deferred), structured outputs validated with Zod
 - **RAG:** PostgreSQL 16 + pgvector; ingestion pipeline with chunking + embeddings
 - **Queue:** Redis + BullMQ for agent jobs, retries, dead-letter queue
@@ -149,6 +149,16 @@ It exercises every API endpoint through a typed client:
 
 All views require authentication (Bearer token from login). The nav shell links every view,
 highlights the active one, and shows the signed-in role with a Log out action.
+
+### Design system
+
+The dashboard uses a zero-dependency, three-tier semantic token system: raw palette
+(hex) → semantic tokens (surface/text/border/accent/status/spacing/font/radius/shadow) →
+component styles (card/button/input/badge as `React.CSSProperties`). Status badges share
+one semantic map (`tokens.status`) across every view; pseudo-class states (:hover/:focus)
+live in `apps/web/src/app/globals.css`, which mirrors the token values. No new
+dependencies were added. Full rationale, palette and per-screen specs:
+[docs/design/PROPOSAL.md](docs/design/PROPOSAL.md).
 
 ### Screenshots
 

@@ -1,6 +1,8 @@
 import type { ReactNode } from 'react';
 import Link from 'next/link';
 import { AuthNav } from './components/AuthNav';
+import { tokens } from '@/lib/theme';
+import './globals.css';
 
 export const metadata = {
   title: 'Relay',
@@ -9,20 +11,34 @@ export const metadata = {
 
 const navStyle: React.CSSProperties = {
   display: 'flex',
-  gap: 16,
-  padding: '12px 24px',
-  background: 'white',
-  borderBottom: '1px solid #e2e8f0',
+  gap: tokens.spacing.lg,
+  padding: `${tokens.spacing.md}px ${tokens.spacing.xl}px`,
+  background: tokens.surface.nav,
+  borderBottom: `1px solid ${tokens.border.default}`,
   alignItems: 'center',
+};
+
+const brandStyle: React.CSSProperties = {
+  textDecoration: 'none',
+  color: 'inherit',
+  marginRight: tokens.spacing.sm,
+  fontWeight: tokens.font.weight.bold,
 };
 
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
     <html lang="en">
-      <body style={{ fontFamily: 'system-ui, sans-serif', margin: 0, background: '#f8fafc' }}>
+      <body
+        style={{
+          fontFamily: tokens.font.family.sans,
+          margin: 0,
+          background: tokens.surface.background,
+          color: tokens.text.primary,
+        }}
+      >
         <nav style={navStyle}>
-          <Link href="/" style={{ textDecoration: 'none', color: 'inherit' }}>
-            <strong style={{ marginRight: 8 }}>Relay</strong>
+          <Link href="/" style={brandStyle}>
+            Relay
           </Link>
           <AuthNav />
         </nav>
