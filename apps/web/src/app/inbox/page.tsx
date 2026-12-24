@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, useEffect, useCallback, type FormEvent } from 'react';
-import { api, isAuthenticated, type InboxItem } from '@/lib/api';
+import { api, isAuthenticated, ApiRequestError, type InboxItem } from '@/lib/api';
 
 const card: React.CSSProperties = {
   background: 'white',
@@ -65,7 +65,7 @@ export default function InboxPage() {
       setItems((prev) => prev.filter((item) => item.id !== id));
     } catch (err) {
       // 404 means the item is already gone — re-fetch the list (design spec 2.4).
-      if (err instanceof Error && /not found/i.test(err.message)) {
+      if (err instanceof ApiRequestError && err.status === 404) {
         await fetchItems();
       } else {
         setError(err instanceof Error ? err.message : 'Failed to resolve item');

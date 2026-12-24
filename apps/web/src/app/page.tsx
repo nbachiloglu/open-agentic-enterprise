@@ -2,7 +2,14 @@
 
 import { useState, useEffect, useCallback, type FormEvent } from 'react';
 import Link from 'next/link';
-import { api, setToken, clearToken, isAuthenticated, type LoginResponse } from '@/lib/api';
+import {
+  api,
+  setToken,
+  clearToken,
+  isAuthenticated,
+  ApiRequestError,
+  type LoginResponse,
+} from '@/lib/api';
 
 const card: React.CSSProperties = {
   background: 'white',
@@ -41,6 +48,21 @@ export default function LoginPage() {
       if (role === 'admin' || role === 'approver' || role === 'member') {
         setSession({ role, email: storedEmail ?? '' });
       }
+      // Cheap authenticated call: if the API restarted and no longer knows
+      // this token, a 401 drops the stale session so the user sees the login
+      // form instead of a phantom signed-in state.
+      api
+        .inboxList()
+        .catch((err: unknown) => {
+          if (err instanceof ApiRequestError && err.status === 401) {
+            clearToken();
+            sessionStorage.removeItem('relay_role');
+            sessionStorage.removeItem('relay_email');
+            setSession(null);
+          }
+        })
+        .finally(() => setChecking(false));
+      return;
     }
     setChecking(false);
   }, []);

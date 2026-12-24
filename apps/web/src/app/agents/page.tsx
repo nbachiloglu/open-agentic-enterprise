@@ -58,7 +58,7 @@ export default function AgentsPage() {
   }, [agents, toAgentId]);
 
   /** Fill both id fields from a listed card (design spec 2.7 usability note). */
-  function useCard(agent: AgentCard) {
+  function fillFromCard(agent: AgentCard) {
     setToAgentId(agent.id);
     setFromAgentId((prev) => prev || agent.id);
     if (agent.capabilities.length > 0) {
@@ -153,7 +153,7 @@ export default function AgentsPage() {
           <p style={{ fontSize: 12, color: '#94a3b8', margin: 0 }}>
             Budget: max {agent.maxBudget.maxSteps} steps, {agent.maxBudget.maxWallTimeMs}ms
           </p>
-          <button type="button" onClick={() => useCard(agent)} style={{ marginTop: 8 }}>
+          <button type="button" onClick={() => fillFromCard(agent)} style={{ marginTop: 8 }}>
             Use this card
           </button>
         </section>

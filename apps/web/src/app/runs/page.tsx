@@ -36,7 +36,10 @@ export default function RunsPage() {
   const [activeRunId, setActiveRunId] = useState<string | null>(null);
   const [runStatus, setRunStatus] = useState<RunStatusView | null>(null);
   const [auditEvents, setAuditEvents] = useState<AuditEvent[]>([]);
-  const pollRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  const pollTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  // In-flight guard: a slow response (status + audit) must not overlap with
+  // the next tick, and the next tick is only scheduled after this one settles.
+  const polling = useRef(false);
   // A run just queued may not have a checkpoint yet; tolerate a few
   // "unknown run" answers before surfacing an error (design spec Section 2.6).
   const unknownRunTries = useRef(0);
@@ -46,17 +49,23 @@ export default function RunsPage() {
   const [dlLoading, setDlLoading] = useState(false);
 
   const stopPolling = useCallback(() => {
-    if (pollRef.current) {
-      clearInterval(pollRef.current);
-      pollRef.current = null;
+    if (pollTimer.current) {
+      clearTimeout(pollTimer.current);
+      pollTimer.current = null;
     }
+    polling.current = false;
   }, []);
 
   const pollRun = useCallback(
     (runId: string) => {
       stopPolling();
       unknownRunTries.current = 0;
+      // Recursive setTimeout chain: the next tick is scheduled only after the
+      // previous response (status + audit) settles, so slow responses can't
+      // overlap and stale status can't render last.
       const poll = async () => {
+        if (polling.current) return;
+        polling.current = true;
         try {
           const response = await api.runsStatus(runId);
           if ('error' in response) {
@@ -66,28 +75,33 @@ export default function RunsPage() {
             if (unknownRunTries.current > 3) {
               stopPolling();
               setError(`Run not found after polling: ${response.error}`);
+              return;
             }
-            return;
-          }
-          unknownRunTries.current = 0;
-          setRunStatus(response);
-          const audit = await api.runsAudit(runId);
-          setAuditEvents(audit);
-          if (
-            response.status === 'completed' ||
-            response.status === 'failed' ||
-            response.status === 'parked'
-          ) {
-            stopPolling();
+          } else {
+            unknownRunTries.current = 0;
+            setRunStatus(response);
+            const audit = await api.runsAudit(runId);
+            setAuditEvents(audit);
+            if (
+              response.status === 'completed' ||
+              response.status === 'failed' ||
+              response.status === 'parked'
+            ) {
+              stopPolling();
+              return;
+            }
           }
         } catch (err) {
           // Polling errors surface instead of stopping silently (design spec 2.6).
           stopPolling();
           setError(err instanceof Error ? err.message : 'Failed to poll run status');
+          return;
+        } finally {
+          polling.current = false;
         }
+        pollTimer.current = setTimeout(poll, 2000);
       };
       poll();
-      pollRef.current = setInterval(poll, 2000);
     },
     [stopPolling],
   );
@@ -193,11 +207,11 @@ export default function RunsPage() {
           {runStatus.reason && (
             <p style={{ fontSize: 13, color: '#475569' }}>Reason: {runStatus.reason}</p>
           )}
-          {Object.keys(runStatus.outputs).length > 0 && (
+          {Object.keys(runStatus.outputs ?? {}).length > 0 && (
             <div>
               <h3>Outputs</h3>
               <pre style={{ fontSize: 12, background: '#f8fafc', padding: 8, borderRadius: 4, overflow: 'auto' }}>
-                {JSON.stringify(runStatus.outputs, null, 2)}
+                {JSON.stringify(runStatus.outputs ?? {}, null, 2)}
               </pre>
             </div>
           )}
@@ -228,7 +242,7 @@ export default function RunsPage() {
         <button type="button" onClick={handleLoadDeadLetters} disabled={dlLoading}>
           {dlLoading ? 'Loading…' : 'Load dead letters'}
         </button>
-        {!dlLoading && deadLetters.length === 0 && (
+        {!dlLoading && deadLetters.length === 0 && !error && (
           <p style={{ color: '#64748b', marginTop: 8 }}>No dead letters (or not yet loaded).</p>
         )}
         {deadLetters.length > 0 && (

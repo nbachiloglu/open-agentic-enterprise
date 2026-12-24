@@ -86,6 +86,15 @@ describe('auth token handling', () => {
       message: 'insufficient role',
     });
   });
+
+  it('exposes status on ApiRequestError so callers can branch on 404/401', async () => {
+    // The inbox resolve flow branches on `err instanceof ApiRequestError &&
+    // err.status === 404`; the home page on `err.status === 401`.
+    mockFetch({ ok: false, status: 404, body: { statusCode: 404, message: 'Inbox item not found' } });
+    const err = await api.inboxResolve('missing').catch((e: unknown) => e);
+    expect(err).toBeInstanceOf(ApiRequestError);
+    expect((err as ApiRequestError).status).toBe(404);
+  });
 });
 
 describe('response-shape corrections (design spec Section 3)', () => {
