@@ -1,0 +1,46 @@
+/**
+ * Relay global styles — pseudo-class states (:hover / :focus) that inline
+ * styles cannot express. The source of truth for every value is
+ * apps/web/src/lib/theme.ts; the CSS custom properties below mirror it.
+ * If you change a value there, change it here too.
+ */
+
+:root {
+  /* Mirrors palette + accent in apps/web/src/lib/theme.ts */
+  --relay-accent-primary: #0369a1; /* tokens.accent.primary */
+  --relay-accent-hover: #0284c7; /* tokens.accent.hover */
+  --relay-accent-light: #e0f2fe; /* tokens.accent.light */
+  --relay-border-default: #e2e8f0; /* tokens.border.default */
+  --relay-border-focus: #0ea5e9; /* tokens.border.focus */
+  --relay-surface-card: #ffffff; /* tokens.surface.card */
+  --relay-text-primary: #0f172a; /* tokens.text.primary */
+}
+
+/* Buttons: hover darkens, active presses down slightly.
+   Applied via className alongside inline component styles. */
+.relay-btn:hover:not(:disabled) {
+  background: var(--relay-accent-hover);
+}
+
+.relay-btn-secondary:hover:not(:disabled) {
+  background: #f8fafc; /* tokens.surface.cardHover */
+}
+
+.relay-btn:active:not(:disabled) {
+  transform: scale(0.98);
+}
+
+/* Inputs and textareas: focus shows the accent border + subtle ring. */
+.relay-input:focus,
+.relay-textarea:focus {
+  outline: none;
+  border-color: var(--relay-border-focus);
+  box-shadow: 0 0 0 3px var(--relay-accent-light);
+}
+
+/* Nav links and other focusable anchors keep a visible focus ring. */
+.relay-focusable:focus-visible {
+  outline: 2px solid var(--relay-border-focus);
+  outline-offset: 2px;
+  border-radius: 4px; /* tokens.radius.sm */
+}

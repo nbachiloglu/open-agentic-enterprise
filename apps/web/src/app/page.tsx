@@ -126,7 +126,12 @@ export default function LoginPage() {
               </span>
             </p>
           ))}
-          <button type="button" onClick={handleLogout} style={components.button.secondary}>
+          <button
+            type="button"
+            onClick={handleLogout}
+            className="relay-btn-secondary"
+            style={components.button.secondary}
+          >
             Log out
           </button>
         </section>
@@ -154,6 +159,7 @@ export default function LoginPage() {
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               placeholder="admin@relay.dev"
+              className="relay-input"
               style={components.input}
               required
             />
@@ -168,12 +174,14 @@ export default function LoginPage() {
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               placeholder="Your password"
+              className="relay-input"
               style={components.input}
               required
             />
           </div>
           <button
             type="submit"
+            className="relay-btn"
             style={{ ...components.button.primary, width: '100%' }}
           >
             Login

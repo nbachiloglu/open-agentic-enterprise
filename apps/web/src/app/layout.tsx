@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 import Link from 'next/link';
 import { AuthNav } from './components/AuthNav';
 import { tokens } from '@/lib/theme';
+import './globals.css';
 
 export const metadata = {
   title: 'Relay',

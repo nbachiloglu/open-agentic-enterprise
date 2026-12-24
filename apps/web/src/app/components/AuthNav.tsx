@@ -59,7 +59,12 @@ export function AuthNav() {
   return (
     <>
       {VIEWS.map((v) => (
-        <Link key={v.href} href={v.href} style={pathname === v.href ? activeLinkStyle : linkStyle}>
+        <Link
+          key={v.href}
+          href={v.href}
+          className="relay-focusable"
+          style={pathname === v.href ? activeLinkStyle : linkStyle}
+        >
           {v.label}
         </Link>
       ))}
@@ -79,13 +84,14 @@ export function AuthNav() {
             <button
               type="button"
               onClick={handleLogout}
+              className="relay-btn-secondary"
               style={{ fontSize: tokens.font.size.sm }}
             >
               Log out
             </button>
           </>
         ) : (
-          <Link href="/" style={linkStyle}>
+          <Link href="/" className="relay-focusable" style={linkStyle}>
             Login
           </Link>
         )}

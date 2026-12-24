@@ -183,6 +183,7 @@ export default function AgentsPage() {
           <button
             type="button"
             onClick={() => fillFromCard(agent)}
+            className="relay-btn-secondary"
             style={{ ...components.button.secondary, marginTop: tokens.spacing.sm }}
           >
             Use this card
@@ -202,6 +203,7 @@ export default function AgentsPage() {
               value={fromAgentId}
               onChange={(e) => setFromAgentId(e.target.value)}
               placeholder="Source agent UUID"
+              className="relay-input"
               style={components.input}
               required
             />
@@ -215,6 +217,7 @@ export default function AgentsPage() {
               value={toAgentId}
               onChange={(e) => setToAgentId(e.target.value)}
               placeholder="Target agent UUID"
+              className="relay-input"
               style={components.input}
               required
             />
@@ -228,6 +231,7 @@ export default function AgentsPage() {
               value={capability}
               onChange={(e) => setCapability(e.target.value)}
               placeholder="e.g. expense.report"
+              className="relay-input"
               style={components.input}
               required
             />
@@ -241,6 +245,7 @@ export default function AgentsPage() {
               value={delegInput}
               onChange={(e) => setDelegInput(e.target.value)}
               rows={3}
+              className="relay-textarea"
               style={{ ...components.input, fontFamily: tokens.font.family.mono, resize: 'vertical' }}
               required
             />
@@ -257,6 +262,7 @@ export default function AgentsPage() {
                 onChange={(e) => setMaxSteps(e.target.value)}
                 min={1}
                 max={100}
+                className="relay-input"
                 style={components.input}
                 required
               />
@@ -272,12 +278,18 @@ export default function AgentsPage() {
                 onChange={(e) => setMaxWallTimeMs(e.target.value)}
                 min={1}
                 max={600000}
+                className="relay-input"
                 style={components.input}
                 required
               />
             </div>
           </div>
-          <button type="submit" disabled={delegLoading} style={components.button.primary}>
+          <button
+            type="submit"
+            disabled={delegLoading}
+            className="relay-btn"
+            style={components.button.primary}
+          >
             {delegLoading ? 'Delegating…' : 'Delegate'}
           </button>
         </form>

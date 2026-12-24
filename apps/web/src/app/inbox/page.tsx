@@ -138,6 +138,7 @@ export default function InboxPage() {
               value={source}
               onChange={(e) => setSource(e.target.value)}
               placeholder="e.g. email, chat"
+              className="relay-input"
               style={components.input}
               required
             />
@@ -152,11 +153,17 @@ export default function InboxPage() {
               onChange={(e) => setTriageText(e.target.value)}
               placeholder="Item to classify — vague items land in the inbox"
               rows={3}
+              className="relay-textarea"
               style={{ ...components.input, resize: 'vertical' }}
               required
             />
           </div>
-          <button type="submit" disabled={triageLoading} style={components.button.primary}>
+          <button
+            type="submit"
+            disabled={triageLoading}
+            className="relay-btn"
+            style={components.button.primary}
+          >
             {triageLoading ? 'Sending…' : 'Send to triage'}
           </button>
         </form>
@@ -198,6 +205,7 @@ export default function InboxPage() {
               type="button"
               onClick={() => handleResolve(item.id)}
               disabled={resolving === item.id}
+              className="relay-btn-secondary"
               style={components.button.secondary}
             >
               {resolving === item.id ? 'Resolving…' : 'Resolve'}

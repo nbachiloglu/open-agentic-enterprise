@@ -196,10 +196,16 @@ export default function RunsPage() {
             value={runName}
             onChange={(e) => setRunName(e.target.value)}
             placeholder="Run name"
+            className="relay-input"
             style={{ ...components.input, flex: 1 }}
             required
           />
-          <button type="submit" disabled={startLoading} style={components.button.primary}>
+          <button
+            type="submit"
+            disabled={startLoading}
+            className="relay-btn"
+            style={components.button.primary}
+          >
             {startLoading ? 'Starting…' : 'Start'}
           </button>
         </form>
@@ -267,6 +273,7 @@ export default function RunsPage() {
           type="button"
           onClick={handleLoadDeadLetters}
           disabled={dlLoading}
+          className="relay-btn-secondary"
           style={components.button.secondary}
         >
           {dlLoading ? 'Loading…' : 'Load dead letters'}

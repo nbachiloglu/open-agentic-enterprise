@@ -103,6 +103,7 @@ export default function AskPage() {
               value={title}
               onChange={(e) => setTitle(e.target.value)}
               placeholder="Document title"
+              className="relay-input"
               style={components.input}
               required
             />
@@ -117,11 +118,17 @@ export default function AskPage() {
               onChange={(e) => setText(e.target.value)}
               placeholder="Document text"
               rows={5}
+              className="relay-textarea"
               style={{ ...components.input, resize: 'vertical' }}
               required
             />
           </div>
-          <button type="submit" disabled={loading} style={components.button.primary}>
+          <button
+            type="submit"
+            disabled={loading}
+            className="relay-btn"
+            style={components.button.primary}
+          >
             {loading ? 'Uploading…' : 'Upload'}
           </button>
         </form>
@@ -145,10 +152,16 @@ export default function AskPage() {
             value={question}
             onChange={(e) => setQuestion(e.target.value)}
             placeholder="Your question"
+            className="relay-input"
             style={{ ...components.input, flex: 1 }}
             required
           />
-          <button type="submit" disabled={loading} style={components.button.primary}>
+          <button
+            type="submit"
+            disabled={loading}
+            className="relay-btn"
+            style={components.button.primary}
+          >
             {loading ? 'Asking…' : 'Ask'}
           </button>
         </form>

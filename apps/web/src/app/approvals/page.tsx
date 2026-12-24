@@ -146,6 +146,7 @@ export default function ApprovalsPage() {
               value={itemId}
               onChange={(e) => setItemId(e.target.value)}
               placeholder="e.g. 550e8400-..."
+              className="relay-input"
               style={components.input}
               required
             />
@@ -159,6 +160,7 @@ export default function ApprovalsPage() {
               value={toolName}
               onChange={(e) => setToolName(e.target.value)}
               placeholder="e.g. ticket.update"
+              className="relay-input"
               style={components.input}
               required
             />
@@ -172,11 +174,17 @@ export default function ApprovalsPage() {
               value={inputJson}
               onChange={(e) => setInputJson(e.target.value)}
               rows={3}
+              className="relay-textarea"
               style={{ ...components.input, fontFamily: tokens.font.family.mono, resize: 'vertical' }}
               required
             />
           </div>
-          <button type="submit" disabled={proposeLoading} style={components.button.primary}>
+          <button
+            type="submit"
+            disabled={proposeLoading}
+            className="relay-btn"
+            style={components.button.primary}
+          >
             {proposeLoading ? 'Proposing…' : 'Propose'}
           </button>
         </form>
@@ -209,6 +217,7 @@ export default function ApprovalsPage() {
                   type="button"
                   onClick={() => handleApprove(approval.id)}
                   disabled={actionLoading === approval.id}
+                  className="relay-btn"
                   style={components.button.primary}
                 >
                   Approve
@@ -217,6 +226,7 @@ export default function ApprovalsPage() {
                   type="button"
                   onClick={() => handleReject(approval.id)}
                   disabled={actionLoading === approval.id}
+                  className="relay-btn-secondary"
                   style={components.button.secondary}
                 >
                   Reject
