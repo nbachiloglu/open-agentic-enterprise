@@ -49,6 +49,23 @@ export default function AgentsPage() {
     fetchAgents();
   }, [fetchAgents]);
 
+  // Pre-fill the delegation target from the first listed card so the demo
+  // "delegate a triage task" is clickable without copying UUIDs (spec 2.7).
+  useEffect(() => {
+    if (agents.length > 0 && !toAgentId) {
+      setToAgentId(agents[0]!.id);
+    }
+  }, [agents, toAgentId]);
+
+  /** Fill both id fields from a listed card (design spec 2.7 usability note). */
+  function fillFromCard(agent: AgentCard) {
+    setToAgentId(agent.id);
+    setFromAgentId((prev) => prev || agent.id);
+    if (agent.capabilities.length > 0) {
+      setCapability((prev) => prev || agent.capabilities[0]!);
+    }
+  }
+
   async function handleDelegate(e: FormEvent) {
     e.preventDefault();
     setDelegLoading(true);
@@ -136,6 +153,9 @@ export default function AgentsPage() {
           <p style={{ fontSize: 12, color: '#94a3b8', margin: 0 }}>
             Budget: max {agent.maxBudget.maxSteps} steps, {agent.maxBudget.maxWallTimeMs}ms
           </p>
+          <button type="button" onClick={() => fillFromCard(agent)} style={{ marginTop: 8 }}>
+            Use this card
+          </button>
         </section>
       ))}
 

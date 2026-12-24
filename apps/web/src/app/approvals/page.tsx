@@ -35,8 +35,9 @@ export default function ApprovalsPage() {
     setLoading(true);
     setError('');
     try {
+      // GET /api/approvals returns a bare ApprovalRequest[] (design spec Section 3).
       const data = await api.approvalsList();
-      setApprovals(data.approvals);
+      setApprovals(data);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to load approvals');
     } finally {

@@ -1,7 +1,15 @@
 'use client';
 
 import { useState, useEffect, useCallback, type FormEvent } from 'react';
-import { api, setToken, clearToken, isAuthenticated } from '@/lib/api';
+import Link from 'next/link';
+import {
+  api,
+  setToken,
+  clearToken,
+  isAuthenticated,
+  ApiRequestError,
+  type LoginResponse,
+} from '@/lib/api';
 
 const card: React.CSSProperties = {
   background: 'white',
@@ -11,15 +19,51 @@ const card: React.CSSProperties = {
   marginBottom: 16,
 };
 
+const mainStyle: React.CSSProperties = { maxWidth: 720, margin: '0 auto', padding: 24 };
+
+/** Views the signed-in user can jump to (design spec Section 2.1). */
+const VIEWS: Array<{ href: string; label: string; blurb: string }> = [
+  { href: '/ask', label: 'Ask / RAG', blurb: 'Index a document, ask cited questions.' },
+  { href: '/inbox', label: 'Inbox', blurb: 'Items awaiting human review from triage.' },
+  { href: '/approvals', label: 'Approvals', blurb: 'Propose, approve or reject actions.' },
+  { href: '/runs', label: 'Runs', blurb: 'Orchestrator runs, audit trails, dead letters.' },
+  { href: '/agents', label: 'Agents', blurb: 'Agent cards and A2A delegation.' },
+];
+
 export default function LoginPage() {
   const [email, setEmail] = useState('admin@relay.dev');
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
-  const [loggedIn, setLoggedIn] = useState(false);
+  const [session, setSession] = useState<{ role: LoginResponse['role']; email: string } | null>(
+    null,
+  );
   const [checking, setChecking] = useState(true);
 
   useEffect(() => {
-    setLoggedIn(isAuthenticated());
+    // Restore the mirrored session (design spec Section 2.1: role/email are
+    // mirrored so the guard can show them without a round trip).
+    if (isAuthenticated()) {
+      const role = sessionStorage.getItem('relay_role');
+      const storedEmail = sessionStorage.getItem('relay_email');
+      if (role === 'admin' || role === 'approver' || role === 'member') {
+        setSession({ role, email: storedEmail ?? '' });
+      }
+      // Cheap authenticated call: if the API restarted and no longer knows
+      // this token, a 401 drops the stale session so the user sees the login
+      // form instead of a phantom signed-in state.
+      api
+        .inboxList()
+        .catch((err: unknown) => {
+          if (err instanceof ApiRequestError && err.status === 401) {
+            clearToken();
+            sessionStorage.removeItem('relay_role');
+            sessionStorage.removeItem('relay_email');
+            setSession(null);
+          }
+        })
+        .finally(() => setChecking(false));
+      return;
+    }
     setChecking(false);
   }, []);
 
@@ -30,7 +74,9 @@ export default function LoginPage() {
       // best-effort
     }
     clearToken();
-    setLoggedIn(false);
+    sessionStorage.removeItem('relay_role');
+    sessionStorage.removeItem('relay_email');
+    setSession(null);
   }, []);
 
   async function handleLogin(e: FormEvent) {
@@ -39,22 +85,35 @@ export default function LoginPage() {
     try {
       const data = await api.login({ email, password });
       setToken(data.token);
-      setLoggedIn(true);
+      sessionStorage.setItem('relay_email', email);
+      sessionStorage.setItem('relay_role', data.role);
+      setSession({ role: data.role, email });
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Login failed');
     }
   }
 
   if (checking) {
-    return <main style={{ maxWidth: 720, margin: '0 auto', padding: 24 }}>Loading…</main>;
+    return <main style={mainStyle}>Loading…</main>;
   }
 
-  if (loggedIn) {
+  if (session) {
     return (
-      <main style={{ maxWidth: 720, margin: '0 auto', padding: 24 }}>
+      <main style={mainStyle}>
         <h1>Relay</h1>
-        <p>Signed in. Navigate to a view using the links above.</p>
+        <p>
+          Signed in as {session.email || email} ({session.role}).
+        </p>
         <section style={card}>
+          <h2>Views</h2>
+          {VIEWS.map((v) => (
+            <p key={v.href} style={{ margin: '8px 0' }}>
+              <Link href={v.href} style={{ color: '#334155', fontWeight: 500 }}>
+                {v.label}
+              </Link>{' '}
+              <span style={{ color: '#64748b', fontSize: 13 }}>— {v.blurb}</span>
+            </p>
+          ))}
           <button type="button" onClick={handleLogout}>
             Log out
           </button>
@@ -64,7 +123,7 @@ export default function LoginPage() {
   }
 
   return (
-    <main style={{ maxWidth: 720, margin: '0 auto', padding: 24 }}>
+    <main style={mainStyle}>
       <h1>Relay</h1>
       <p>Spec-driven agentic back-office copilot — sign in to continue.</p>
 

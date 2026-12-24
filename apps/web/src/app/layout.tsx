@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import Link from 'next/link';
+import { AuthNav } from './components/AuthNav';
 
 export const metadata = {
   title: 'Relay',
@@ -15,25 +16,15 @@ const navStyle: React.CSSProperties = {
   alignItems: 'center',
 };
 
-const linkStyle: React.CSSProperties = {
-  textDecoration: 'none',
-  color: '#334155',
-  fontWeight: 500,
-  fontSize: 14,
-};
-
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
     <html lang="en">
       <body style={{ fontFamily: 'system-ui, sans-serif', margin: 0, background: '#f8fafc' }}>
         <nav style={navStyle}>
-          <strong style={{ marginRight: 8 }}>Relay</strong>
-          <Link href="/" style={linkStyle}>Login</Link>
-          <Link href="/ask" style={linkStyle}>Ask</Link>
-          <Link href="/inbox" style={linkStyle}>Inbox</Link>
-          <Link href="/approvals" style={linkStyle}>Approvals</Link>
-          <Link href="/runs" style={linkStyle}>Runs</Link>
-          <Link href="/agents" style={linkStyle}>Agents</Link>
+          <Link href="/" style={{ textDecoration: 'none', color: 'inherit' }}>
+            <strong style={{ marginRight: 8 }}>Relay</strong>
+          </Link>
+          <AuthNav />
         </nav>
         {children}
       </body>

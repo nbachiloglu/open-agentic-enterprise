@@ -43,6 +43,11 @@ export default function AskPage() {
     setLoading(true);
     try {
       const result = await api.upload({ title, text });
+      // An empty documentId means the API rejected the body (design spec 2.3).
+      if (!result.documentId) {
+        setError('Upload rejected — title must be 1–200 chars and text non-empty.');
+        return;
+      }
       setUploadResult(result);
       setTitle('');
       setText('');
@@ -109,7 +114,7 @@ export default function AskPage() {
         </form>
         {uploadResult && (
           <p style={{ color: 'green', marginTop: 8 }}>
-            Indexed &ldquo;{title}&rdquo; as {uploadResult.chunkCount} chunk(s).
+            Indexed as {uploadResult.chunkCount} chunk(s) (document {uploadResult.documentId}).
           </p>
         )}
       </section>
