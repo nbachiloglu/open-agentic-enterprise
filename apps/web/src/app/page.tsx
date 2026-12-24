@@ -10,16 +10,21 @@ import {
   ApiRequestError,
   type LoginResponse,
 } from '@/lib/api';
+import { tokens, components } from '@/lib/theme';
 
-const card: React.CSSProperties = {
-  background: 'white',
-  border: '1px solid #e2e8f0',
-  borderRadius: 8,
-  padding: 16,
-  marginBottom: 16,
+const mainStyle: React.CSSProperties = {
+  maxWidth: 480,
+  margin: '0 auto',
+  padding: tokens.spacing.xl,
 };
 
-const mainStyle: React.CSSProperties = { maxWidth: 720, margin: '0 auto', padding: 24 };
+const labelStyle: React.CSSProperties = {
+  display: 'block',
+  marginBottom: tokens.spacing.xs,
+  fontSize: tokens.font.size.sm,
+  fontWeight: tokens.font.weight.medium,
+  color: tokens.text.secondary,
+};
 
 /** Views the signed-in user can jump to (design spec Section 2.1). */
 const VIEWS: Array<{ href: string; label: string; blurb: string }> = [
@@ -94,27 +99,34 @@ export default function LoginPage() {
   }
 
   if (checking) {
-    return <main style={mainStyle}>Loading…</main>;
+    return (
+      <main style={{ ...mainStyle, color: tokens.text.secondary }}>Loading…</main>
+    );
   }
 
   if (session) {
     return (
       <main style={mainStyle}>
-        <h1>Relay</h1>
-        <p>
+        <h1 style={{ marginTop: 0 }}>Relay</h1>
+        <p style={{ color: tokens.text.secondary }}>
           Signed in as {session.email || email} ({session.role}).
         </p>
-        <section style={card}>
-          <h2>Views</h2>
+        <section style={components.card}>
+          <h2 style={{ marginTop: 0 }}>Views</h2>
           {VIEWS.map((v) => (
-            <p key={v.href} style={{ margin: '8px 0' }}>
-              <Link href={v.href} style={{ color: '#334155', fontWeight: 500 }}>
+            <p key={v.href} style={{ margin: `${tokens.spacing.sm}px 0` }}>
+              <Link
+                href={v.href}
+                style={{ color: tokens.accent.primary, fontWeight: tokens.font.weight.medium }}
+              >
                 {v.label}
               </Link>{' '}
-              <span style={{ color: '#64748b', fontSize: 13 }}>— {v.blurb}</span>
+              <span style={{ color: tokens.text.secondary, fontSize: tokens.font.size.sm }}>
+                — {v.blurb}
+              </span>
             </p>
           ))}
-          <button type="button" onClick={handleLogout}>
+          <button type="button" onClick={handleLogout} style={components.button.secondary}>
             Log out
           </button>
         </section>
@@ -124,14 +136,16 @@ export default function LoginPage() {
 
   return (
     <main style={mainStyle}>
-      <h1>Relay</h1>
-      <p>Spec-driven agentic back-office copilot — sign in to continue.</p>
+      <h1 style={{ marginTop: 0 }}>Relay</h1>
+      <p style={{ color: tokens.text.secondary }}>
+        Spec-driven agentic back-office copilot — sign in to continue.
+      </p>
 
-      <section style={card}>
-        <h2>Sign in</h2>
+      <section style={components.card}>
+        <h2 style={{ marginTop: 0 }}>Sign in</h2>
         <form onSubmit={handleLogin}>
-          <div style={{ marginBottom: 8 }}>
-            <label htmlFor="email" style={{ display: 'block', marginBottom: 4 }}>
+          <div style={{ marginBottom: tokens.spacing.sm }}>
+            <label htmlFor="email" style={labelStyle}>
               Email
             </label>
             <input
@@ -140,12 +154,12 @@ export default function LoginPage() {
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               placeholder="admin@relay.dev"
-              style={{ width: '100%', boxSizing: 'border-box' }}
+              style={components.input}
               required
             />
           </div>
-          <div style={{ marginBottom: 12 }}>
-            <label htmlFor="password" style={{ display: 'block', marginBottom: 4 }}>
+          <div style={{ marginBottom: tokens.spacing.md }}>
+            <label htmlFor="password" style={labelStyle}>
               Password
             </label>
             <input
@@ -154,13 +168,28 @@ export default function LoginPage() {
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               placeholder="Your password"
-              style={{ width: '100%', boxSizing: 'border-box' }}
+              style={components.input}
               required
             />
           </div>
-          <button type="submit">Login</button>
+          <button
+            type="submit"
+            style={{ ...components.button.primary, width: '100%' }}
+          >
+            Login
+          </button>
         </form>
-        {error && <p style={{ color: 'red', marginTop: 8 }}>{error}</p>}
+        {error && (
+          <p
+            style={{
+              color: tokens.status.failed.text,
+              marginTop: tokens.spacing.sm,
+              fontSize: tokens.font.size.sm,
+            }}
+          >
+            {error}
+          </p>
+        )}
       </section>
     </main>
   );
