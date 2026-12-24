@@ -63,6 +63,7 @@ flowchart TB
 - **Agents:** custom orchestrator (no framework lock-in) with A2A agent cards, MCP-shaped tool registry (official MCP SDK deferred), structured outputs validated with Zod
 - **RAG:** PostgreSQL 16 + pgvector; ingestion pipeline with chunking + embeddings
 - **Queue:** Redis + BullMQ for agent jobs, retries, dead-letter queue
+- **CI:** GitHub Actions workflow (`.github/workflows/ci.yml`) runs typecheck + tests on push to `develop` and PRs targeting `develop`
 - **Observability:** runId correlation across audit log, checkpoints and DLQ — OpenTelemetry planned, not implemented
 - **Dev:** Docker Compose (postgres, redis, app), pnpm workspaces, Vitest
 - **Process:** spec-driven development — `specs/` (capability specs with acceptance criteria) + `docs/adr/` (architecture decision records)
@@ -223,10 +224,13 @@ requires approval first (PROJECT.md gate).
 Phases 0–6 implemented on `develop`: RAG pipeline with citations and abstention,
 orchestrator with loop engineering (retries, checkpoints, budgets, dead-letter queue),
 triage agent with a human inbox, approval-gated actions with before/after audit, and
-A2A delegation with capability and budget checks. The multi-view dashboard is merged
-(login, ask/RAG, inbox, approvals, runs, agents), the API is documented with Swagger UI
-at `http://localhost:3000/api/docs`, and GitHub Actions CI (typecheck + tests) guards
-every push to `develop`. See [plans/roadmap.md](plans/roadmap.md) for next steps,
+A2A delegation with capability and budget checks. The multi-view dashboard is fully
+built out (login/home, ask/RAG, inbox, approvals, runs, agents — per
+[plans/dashboard-design.md](plans/dashboard-design.md)), the API is documented with
+Swagger UI at `http://localhost:3000/api/docs`, and GitHub Actions CI
+(`.github/workflows/ci.yml`, typecheck + tests) guards every push to `develop` and
+every PR. The orchestrator's usage/budget enforcement (maxSteps, maxWallTimeMs,
+maxTokens) is live (Phase 1). See [plans/roadmap.md](plans/roadmap.md) for next steps,
 [PLAN.md](PLAN.md) for the phased roadmap, [DECISIONS.md](DECISIONS.md) for the
 decision log and `specs/` for the acceptance criteria behind each capability.
 
