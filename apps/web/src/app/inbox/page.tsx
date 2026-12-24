@@ -2,23 +2,26 @@
 
 import { useState, useEffect, useCallback, type FormEvent } from 'react';
 import { api, isAuthenticated, ApiRequestError, type InboxItem } from '@/lib/api';
+import { tokens, components } from '@/lib/theme';
 
-const card: React.CSSProperties = {
-  background: 'white',
-  border: '1px solid #e2e8f0',
-  borderRadius: 8,
-  padding: 16,
-  marginBottom: 16,
+const mainStyle: React.CSSProperties = {
+  maxWidth: 720,
+  margin: '0 auto',
+  padding: tokens.spacing.xl,
+};
+
+const labelStyle: React.CSSProperties = {
+  display: 'block',
+  marginBottom: tokens.spacing.xs,
+  fontSize: tokens.font.size.sm,
+  fontWeight: tokens.font.weight.medium,
+  color: tokens.text.secondary,
 };
 
 const badgeStyle: React.CSSProperties = {
-  display: 'inline-block',
-  padding: '2px 8px',
-  borderRadius: 4,
-  fontSize: 12,
-  fontWeight: 600,
-  background: '#e0f2fe',
-  color: '#0369a1',
+  ...components.badge,
+  background: tokens.accent.light,
+  color: tokens.accent.primary,
 };
 
 export default function InboxPage() {
@@ -101,27 +104,33 @@ export default function InboxPage() {
   }
 
   if (authed === null) {
-    return <main style={{ maxWidth: 720, margin: '0 auto', padding: 24 }}>Loading…</main>;
+    return (
+      <main style={{ ...mainStyle, color: tokens.text.secondary }}>Loading…</main>
+    );
   }
 
   if (!authed) {
     return (
-      <main style={{ maxWidth: 720, margin: '0 auto', padding: 24 }}>
-        <p>Please <a href="/">log in</a> first.</p>
+      <main style={mainStyle}>
+        <p>
+          Please <a href="/">log in</a> first.
+        </p>
       </main>
     );
   }
 
   return (
-    <main style={{ maxWidth: 720, margin: '0 auto', padding: 24 }}>
-      <h1>Inbox</h1>
-      <p>Items awaiting human review from the triage agent.</p>
+    <main style={mainStyle}>
+      <h1 style={{ marginTop: 0 }}>Inbox</h1>
+      <p style={{ color: tokens.text.secondary }}>
+        Items awaiting human review from the triage agent.
+      </p>
 
-      <section style={card}>
-        <h2>Send to triage</h2>
+      <section style={components.card}>
+        <h2 style={{ marginTop: 0 }}>Send to triage</h2>
         <form onSubmit={handleTriage}>
-          <div style={{ marginBottom: 8 }}>
-            <label htmlFor="triage-source" style={{ display: 'block', marginBottom: 4 }}>
+          <div style={{ marginBottom: tokens.spacing.sm }}>
+            <label htmlFor="triage-source" style={labelStyle}>
               Source
             </label>
             <input
@@ -129,12 +138,12 @@ export default function InboxPage() {
               value={source}
               onChange={(e) => setSource(e.target.value)}
               placeholder="e.g. email, chat"
-              style={{ width: '100%', boxSizing: 'border-box' }}
+              style={components.input}
               required
             />
           </div>
-          <div style={{ marginBottom: 8 }}>
-            <label htmlFor="triage-text" style={{ display: 'block', marginBottom: 4 }}>
+          <div style={{ marginBottom: tokens.spacing.sm }}>
+            <label htmlFor="triage-text" style={labelStyle}>
               Text
             </label>
             <textarea
@@ -143,31 +152,45 @@ export default function InboxPage() {
               onChange={(e) => setTriageText(e.target.value)}
               placeholder="Item to classify — vague items land in the inbox"
               rows={3}
-              style={{ width: '100%', boxSizing: 'border-box' }}
+              style={{ ...components.input, resize: 'vertical' }}
               required
             />
           </div>
-          <button type="submit" disabled={triageLoading}>
+          <button type="submit" disabled={triageLoading} style={components.button.primary}>
             {triageLoading ? 'Sending…' : 'Send to triage'}
           </button>
         </form>
-        {triageNote && <p style={{ color: '#64748b', marginTop: 8 }}>{triageNote}</p>}
+        {triageNote && (
+          <p style={{ color: tokens.text.secondary, marginTop: tokens.spacing.sm, fontSize: tokens.font.size.sm }}>
+            {triageNote}
+          </p>
+        )}
       </section>
 
-      {loading && <p>Loading…</p>}
+      {loading && <p style={{ color: tokens.text.secondary }}>Loading…</p>}
 
-      {error && <p style={{ color: 'red' }}>{error}</p>}
+      {error && (
+        <p style={{ color: tokens.status.failed.text, fontSize: tokens.font.size.sm }}>
+          {error}
+        </p>
+      )}
 
       {!loading && items.length === 0 && !error && (
-        <p style={{ color: '#64748b' }}>No open items — inbox is clear.</p>
+        <p style={{ color: tokens.text.secondary }}>No open items — inbox is clear.</p>
       )}
 
       {items.map((item) => (
-        <section key={item.id} style={card}>
+        <section key={item.id} style={components.card}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
             <div>
               <span style={badgeStyle}>{item.category}</span>
-              <span style={{ marginLeft: 8, fontSize: 12, color: '#64748b' }}>
+              <span
+                style={{
+                  marginLeft: tokens.spacing.sm,
+                  fontSize: tokens.font.size.sm,
+                  color: tokens.text.secondary,
+                }}
+              >
                 confidence: {(item.confidence * 100).toFixed(0)}%
               </span>
             </div>
@@ -175,12 +198,13 @@ export default function InboxPage() {
               type="button"
               onClick={() => handleResolve(item.id)}
               disabled={resolving === item.id}
+              style={components.button.secondary}
             >
               {resolving === item.id ? 'Resolving…' : 'Resolve'}
             </button>
           </div>
-          <p style={{ marginTop: 8 }}>{item.text}</p>
-          <p style={{ fontSize: 12, color: '#94a3b8' }}>
+          <p style={{ marginTop: tokens.spacing.sm }}>{item.text}</p>
+          <p style={{ fontSize: tokens.font.size.sm, color: tokens.text.tertiary }}>
             Created: {new Date(item.createdAt).toLocaleString()}
           </p>
         </section>

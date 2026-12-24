@@ -2,13 +2,20 @@
 
 import { useState, useEffect, type FormEvent } from 'react';
 import { api, isAuthenticated, type CitedAnswer, type UploadResponse } from '@/lib/api';
+import { tokens, components } from '@/lib/theme';
 
-const card: React.CSSProperties = {
-  background: 'white',
-  border: '1px solid #e2e8f0',
-  borderRadius: 8,
-  padding: 16,
-  marginBottom: 16,
+const mainStyle: React.CSSProperties = {
+  maxWidth: 720,
+  margin: '0 auto',
+  padding: tokens.spacing.xl,
+};
+
+const labelStyle: React.CSSProperties = {
+  display: 'block',
+  marginBottom: tokens.spacing.xs,
+  fontSize: tokens.font.size.sm,
+  fontWeight: tokens.font.weight.medium,
+  color: tokens.text.secondary,
 };
 
 export default function AskPage() {
@@ -26,13 +33,17 @@ export default function AskPage() {
   }, []);
 
   if (authed === null) {
-    return <main style={{ maxWidth: 720, margin: '0 auto', padding: 24 }}>Loading…</main>;
+    return (
+      <main style={{ ...mainStyle, color: tokens.text.secondary }}>Loading…</main>
+    );
   }
 
   if (!authed) {
     return (
-      <main style={{ maxWidth: 720, margin: '0 auto', padding: 24 }}>
-        <p>Please <a href="/">log in</a> first.</p>
+      <main style={mainStyle}>
+        <p>
+          Please <a href="/">log in</a> first.
+        </p>
       </main>
     );
   }
@@ -74,15 +85,17 @@ export default function AskPage() {
   }
 
   return (
-    <main style={{ maxWidth: 720, margin: '0 auto', padding: 24 }}>
-      <h1>Ask / RAG</h1>
-      <p>Index a document and ask questions over the corpus. Answers cite sources or abstain.</p>
+    <main style={mainStyle}>
+      <h1 style={{ marginTop: 0 }}>Ask / RAG</h1>
+      <p style={{ color: tokens.text.secondary }}>
+        Index a document and ask questions over the corpus. Answers cite sources or abstain.
+      </p>
 
-      <section style={card}>
-        <h2>Index a document</h2>
+      <section style={components.card}>
+        <h2 style={{ marginTop: 0 }}>Index a document</h2>
         <form onSubmit={handleUpload}>
-          <div style={{ marginBottom: 8 }}>
-            <label htmlFor="doc-title" style={{ display: 'block', marginBottom: 4 }}>
+          <div style={{ marginBottom: tokens.spacing.sm }}>
+            <label htmlFor="doc-title" style={labelStyle}>
               Title
             </label>
             <input
@@ -90,12 +103,12 @@ export default function AskPage() {
               value={title}
               onChange={(e) => setTitle(e.target.value)}
               placeholder="Document title"
-              style={{ width: '100%', boxSizing: 'border-box' }}
+              style={components.input}
               required
             />
           </div>
-          <div style={{ marginBottom: 8 }}>
-            <label htmlFor="doc-text" style={{ display: 'block', marginBottom: 4 }}>
+          <div style={{ marginBottom: tokens.spacing.sm }}>
+            <label htmlFor="doc-text" style={labelStyle}>
               Text
             </label>
             <textarea
@@ -104,50 +117,62 @@ export default function AskPage() {
               onChange={(e) => setText(e.target.value)}
               placeholder="Document text"
               rows={5}
-              style={{ width: '100%', boxSizing: 'border-box' }}
+              style={{ ...components.input, resize: 'vertical' }}
               required
             />
           </div>
-          <button type="submit" disabled={loading}>
+          <button type="submit" disabled={loading} style={components.button.primary}>
             {loading ? 'Uploading…' : 'Upload'}
           </button>
         </form>
         {uploadResult && (
-          <p style={{ color: 'green', marginTop: 8 }}>
+          <p
+            style={{
+              color: tokens.status.completed.text,
+              marginTop: tokens.spacing.sm,
+              fontSize: tokens.font.size.sm,
+            }}
+          >
             Indexed as {uploadResult.chunkCount} chunk(s) (document {uploadResult.documentId}).
           </p>
         )}
       </section>
 
-      <section style={card}>
-        <h2>Ask a question</h2>
-        <form onSubmit={handleAsk} style={{ display: 'flex', gap: 8 }}>
+      <section style={components.card}>
+        <h2 style={{ marginTop: 0 }}>Ask a question</h2>
+        <form onSubmit={handleAsk} style={{ display: 'flex', gap: tokens.spacing.sm }}>
           <input
             value={question}
             onChange={(e) => setQuestion(e.target.value)}
             placeholder="Your question"
-            style={{ flex: 1 }}
+            style={{ ...components.input, flex: 1 }}
             required
           />
-          <button type="submit" disabled={loading}>
+          <button type="submit" disabled={loading} style={components.button.primary}>
             {loading ? 'Asking…' : 'Ask'}
           </button>
         </form>
 
         {askResult && (
-          <div style={{ marginTop: 12 }}>
-            <p style={{ fontWeight: 500 }}>{askResult.answer}</p>
+          <div style={{ marginTop: tokens.spacing.md }}>
+            <p style={{ fontWeight: tokens.font.weight.medium }}>{askResult.answer}</p>
             {askResult.citations.length === 0 ? (
-              <p style={{ color: '#64748b', fontStyle: 'italic' }}>
+              <p style={{ color: tokens.text.secondary, fontStyle: 'italic' }}>
                 No matching sources found — the system abstained rather than fabricate.
               </p>
             ) : (
               askResult.citations.map((c) => (
                 <blockquote
                   key={c.chunkId}
-                  style={{ borderLeft: '3px solid #94a3b8', margin: '8px 0', paddingLeft: 12 }}
+                  style={{
+                    borderLeft: `3px solid ${tokens.border.default}`,
+                    margin: `${tokens.spacing.sm}px 0`,
+                    paddingLeft: tokens.spacing.md,
+                    color: tokens.text.secondary,
+                  }}
                 >
-                  <strong>{c.documentTitle}</strong>: {c.excerpt}
+                  <strong style={{ color: tokens.text.primary }}>{c.documentTitle}</strong>:{' '}
+                  {c.excerpt}
                 </blockquote>
               ))
             )}
@@ -155,7 +180,11 @@ export default function AskPage() {
         )}
       </section>
 
-      {error && <p style={{ color: 'red' }}>{error}</p>}
+      {error && (
+        <p style={{ color: tokens.status.failed.text, fontSize: tokens.font.size.sm }}>
+          {error}
+        </p>
+      )}
     </main>
   );
 }
